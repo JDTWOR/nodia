@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+{% block title %}Cuenta{% endblock %}
+{% block content %}
+<h1>Cambiar contraseña</h1>
+{% if saved %}<p role="status">Contraseña cambiada. Cerramos tus otras sesiones.</p>{% endif %}
+{% if let Some(error) = error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post" action="/account">
+  <label>Contraseña actual
+    <input type="password" name="current_password" autocomplete="current-password" required>
+  </label>
+  <label>Contraseña nueva
+    <input type="password" name="new_password" autocomplete="new-password" minlength="10" maxlength="128" required>
+    <small>Mínimo 10 caracteres.</small>
+  </label>
+  <button>Cambiar</button>
+</form>
+{% endblock %}

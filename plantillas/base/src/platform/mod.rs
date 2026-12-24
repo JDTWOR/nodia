@@ -13,5 +13,6 @@ pub mod web;
 // nodia:fin
 
 // nodia:si cuentas
+pub mod mail;
 pub mod rate_limit;
 // nodia:fin

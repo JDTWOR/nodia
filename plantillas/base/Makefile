@@ -1,4 +1,4 @@
-.PHONY: setup up down dev fmt lint test check image
+.PHONY: setup up down dev cuenta fmt lint test check image
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -11,6 +11,12 @@ down:
 
 dev: up
 	cargo run --bin api
+
+# nodia:si cuentas
+# make cuenta correo=ana@example.com
+cuenta: up
+	cargo run --quiet --bin api -- crear-cuenta "$(correo)"
+# nodia:fin
 
 fmt:
 	cargo fmt --all

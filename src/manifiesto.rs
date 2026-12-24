@@ -29,6 +29,16 @@ pub enum Cuentas {
     Usuarios,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Registro {
+    /// Cualquiera crea su cuenta
+    #[default]
+    Abierto,
+    /// Las cuentas se crean con un comando
+    Cerrado,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Recurso {
     pub modulo: String,
@@ -42,6 +52,9 @@ pub struct Manifiesto {
     pub version: String,
     pub tipo: Tipo,
     pub cuentas: Cuentas,
+    /// Solo cuenta si hay cuentas.
+    #[serde(default)]
+    pub registro: Registro,
     #[serde(default, rename = "recurso", skip_serializing_if = "Vec::is_empty")]
     pub recursos: Vec<Recurso>,
 }
@@ -70,5 +83,9 @@ impl Manifiesto {
 
     pub fn con_cuentas(&self) -> bool {
         self.cuentas != Cuentas::No
+    }
+
+    pub fn registro_abierto(&self) -> bool {
+        self.con_cuentas() && self.registro == Registro::Abierto
     }
 }

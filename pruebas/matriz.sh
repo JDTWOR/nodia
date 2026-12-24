@@ -13,13 +13,18 @@ destino=${MATRIZ_TARGET:-$raiz/target/matriz}
 
 casos=("$@")
 if [[ ${#casos[@]} -eq 0 ]]; then
-  casos=(completo-usuarios api-usuarios web-usuarios api-no web-no completo-no)
+  # tipo-no, tipo-usuarios (registro abierto) o tipo-cerrado (registro cerrado).
+  casos=(completo-usuarios api-usuarios web-usuarios
+    completo-cerrado api-cerrado web-cerrado
+    completo-no api-no web-no)
 fi
 
 preparar_y_probar() {
   set -e
   local caso=$1
-  "$nodia" nuevo "demo-$caso" --en "$trabajo" --tipo "${caso%-*}" --cuentas "${caso#*-}"
+  local cuentas=(--cuentas "${caso#*-}")
+  [[ $caso != *-cerrado ]] || cuentas=(--cuentas usuarios --registro cerrado)
+  "$nodia" nuevo "demo-$caso" --en "$trabajo" --tipo "${caso%-*}" "${cuentas[@]}"
   cd "$trabajo/demo-$caso"
   # Recién creado, sin recursos, ya debe pasar.
   cargo fmt --all -- --check

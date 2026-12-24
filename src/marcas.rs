@@ -73,6 +73,7 @@ pub fn evaluar(condicion: &str, proyecto: &Manifiesto) -> Result<bool> {
                 "web" => proyecto.web(),
                 "api" => proyecto.api(),
                 "cuentas" => proyecto.con_cuentas(),
+                "registro" => proyecto.registro_abierto(),
                 otro => bail!("condición desconocida: «{otro}»"),
             };
             todas &= valor == esperado;
@@ -85,13 +86,14 @@ pub fn evaluar(condicion: &str, proyecto: &Manifiesto) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifiesto::{Cuentas, Tipo};
+    use crate::manifiesto::{Cuentas, Registro, Tipo};
 
     fn proyecto(tipo: Tipo, cuentas: Cuentas) -> Manifiesto {
         Manifiesto {
             version: String::new(),
             tipo,
             cuentas,
+            registro: Registro::Abierto,
             recursos: Vec::new(),
         }
     }
@@ -110,6 +112,12 @@ mod tests {
             assert_eq!(evaluar(condicion, &api).unwrap(), esperado, "{condicion}");
         }
         assert!(evaluar("wbe", &api).is_err());
+
+        let mut cuentas = proyecto(Tipo::Web, Cuentas::Usuarios);
+        assert!(evaluar("registro", &cuentas).unwrap());
+        cuentas.registro = Registro::Cerrado;
+        assert!(!evaluar("registro", &cuentas).unwrap());
+        assert!(!evaluar("registro", &api).unwrap());
     }
 
     #[test]

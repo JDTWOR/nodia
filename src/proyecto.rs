@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 use include_dir::{Dir, DirEntry, include_dir};
 
 use crate::{
-    manifiesto::{ARCHIVO, Cuentas, Manifiesto, Tipo},
+    manifiesto::{ARCHIVO, Manifiesto},
     marcas,
     nombres::visible,
     plan::Plan,
@@ -19,12 +19,15 @@ const CONDICIONES: &[(&str, &str)] = &[
     ("src/modules/accounts/web.rs", "web y cuentas"),
     ("src/modules/accounts/api.rs", "api y cuentas"),
     ("src/modules/accounts/", "cuentas"),
+    ("src/platform/mail.rs", "cuentas"),
     ("src/platform/rate_limit.rs", "cuentas"),
     ("src/platform/web.rs", "web"),
     ("src/platform/assets.rs", "web"),
     ("migrations/0001_accounts.sql", "cuentas"),
     ("tests/app/accounts.rs", "cuentas"),
-    ("templates/auth.html", "web y cuentas"),
+    ("tests/app/smtp.rs", "cuentas"),
+    ("templates/accounts/register.html", "web y registro"),
+    ("templates/accounts/", "web y cuentas"),
     ("templates/", "web"),
     ("static/", "web"),
 ];
@@ -32,13 +35,7 @@ const CONDICIONES: &[(&str, &str)] = &[
 /// Restos de desarrollar la propia plantilla.
 const NUNCA: &[&str] = &[".cargo/", ".env", "target/"];
 
-pub fn crear(
-    padre: &Path,
-    nombre: &str,
-    tipo: Tipo,
-    cuentas: Cuentas,
-    simular: bool,
-) -> Result<()> {
+pub fn crear(padre: &Path, nombre: &str, manifiesto: &Manifiesto, simular: bool) -> Result<()> {
     let valido = nombre.starts_with(|letra: char| letra.is_ascii_lowercase())
         && !nombre.ends_with('-')
         && !nombre.contains("--")
@@ -63,18 +60,14 @@ pub fn crear(
         .is_ok_and(|mut entradas| entradas.next().is_some());
     ensure!(!ocupada, "{} ya existe y no está vacía", raiz.display());
 
-    let manifiesto = Manifiesto {
-        version: env!("CARGO_PKG_VERSION").into(),
-        tipo,
-        cuentas,
-        recursos: Vec::new(),
-    };
     let puertos = Puertos {
         app: puerto_libre(3000),
         postgres: puerto_libre(5440),
         redis: puerto_libre(6390),
+        smtp: puerto_libre(1025),
+        correo: puerto_libre(8025),
     };
-    let plan = planear(nombre, &manifiesto, &puertos)?;
+    let plan = planear(nombre, manifiesto, &puertos)?;
     if simular {
         print!("{}", plan.resumen());
         return Ok(());
@@ -88,9 +81,13 @@ pub fn crear(
         puertos.app
     );
     println!(
-        "  cd {}\n  nodia recurso Producto nombre:texto precio:dinero activo:bool\n  make dev",
+        "  cd {}\n  nodia recurso Producto nombre:texto precio:dinero activo:bool",
         raiz.display()
     );
+    if manifiesto.con_cuentas() && !manifiesto.registro_abierto() {
+        println!("  make cuenta correo=tu@correo.com   # el registro está cerrado");
+    }
+    println!("  make dev");
     Ok(())
 }
 
@@ -98,6 +95,8 @@ struct Puertos {
     app: u16,
     postgres: u16,
     redis: u16,
+    smtp: u16,
+    correo: u16,
 }
 
 fn planear(nombre: &str, manifiesto: &Manifiesto, puertos: &Puertos) -> Result<Plan> {
@@ -139,7 +138,9 @@ fn planear(nombre: &str, manifiesto: &Manifiesto, puertos: &Puertos) -> Result<P
             texto = texto
                 .replace("5440", &puertos.postgres.to_string())
                 .replace("6390", &puertos.redis.to_string())
-                .replace("\nPORT=3000", &format!("\nPORT={}", puertos.app));
+                .replace("1025", &puertos.smtp.to_string())
+                .replace("8025", &puertos.correo.to_string())
+                .replace("3000", &puertos.app.to_string());
             plan.crear(".env", texto.clone());
         }
         plan.crear(ruta, texto);

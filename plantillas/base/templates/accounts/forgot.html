@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Recuperar contraseña{% endblock %}
+{% block body %}
+<main class="narrow">
+  <h1>Recuperar contraseña</h1>
+  {% if sent %}
+  <p role="status">Si hay una cuenta con ese correo, te enviamos un enlace. Dura 30 minutos.</p>
+  {% else %}
+  <form class="stack" method="post" action="/forgot">
+    <label>Correo
+      <input type="email" name="email" autocomplete="username" maxlength="254" required>
+    </label>
+    <button>Enviar enlace</button>
+  </form>
+  {% endif %}
+  <p><a href="/login">Volver</a></p>
+</main>
+{% endblock %}

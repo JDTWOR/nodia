@@ -26,6 +26,7 @@ axum-extra = { version = "0.12", default-features = false, features = ["cookie"]
 # nodia:fin
 dotenvy = "0.15"
 # nodia:si cuentas
+lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "pool", "ring", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
 redis = { version = "1", default-features = false, features = ["connection-manager", "script", "tokio-comp"] }
 # nodia:fin
 serde = { version = "1", features = ["derive"] }
@@ -48,6 +49,9 @@ uuid = { version = "1", features = ["serde", "v4", "v7"] }
 [dev-dependencies]
 http-body-util = "0.1"
 serde_json = "1"
+# nodia:si cuentas
+tokio = { version = "1", features = ["io-util"] }
+# nodia:fin
 tower = { version = "0.5", features = ["util"] }
 
 [lints.rust]

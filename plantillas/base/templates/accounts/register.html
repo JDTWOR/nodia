@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Crear cuenta{% endblock %}
+{% block body %}
+<main class="narrow">
+  <h1>Crear cuenta</h1>
+  {% if let Some(error) = error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+  <form class="stack" method="post" action="/register">
+    <label>Correo
+      <input type="email" name="email" value="{{ email }}" autocomplete="username" maxlength="254" required>
+    </label>
+    <label>Contraseña
+      <input type="password" name="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+      <small>Mínimo 10 caracteres.</small>
+    </label>
+    <button>Crear cuenta</button>
+  </form>
+  <p>¿Ya tienes cuenta? <a href="/login">Entra</a></p>
+</main>
+{% endblock %}

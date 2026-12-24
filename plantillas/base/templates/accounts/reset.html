@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Contraseña nueva{% endblock %}
+{% block body %}
+<main class="narrow">
+  <h1>Contraseña nueva</h1>
+  {% if let Some(error) = error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+  <form class="stack" method="post" action="/reset">
+    <input type="hidden" name="token" value="{{ token }}">
+    <label>Contraseña
+      <input type="password" name="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+      <small>Mínimo 10 caracteres.</small>
+    </label>
+    <button>Guardar y entrar</button>
+  </form>
+  <p><a href="/forgot">Pedir otro enlace</a></p>
+</main>
+{% endblock %}

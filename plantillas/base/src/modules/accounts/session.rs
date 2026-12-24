@@ -1,15 +1,14 @@
-//! Sesiones opacas en Redis. El cliente guarda un token aleatorio y Redis solo su hash:
-//! quien lea Redis no puede suplantar a nadie. A diferencia de un JWT, se revocan.
+//! Sesiones con un token opaco en Redis (ver `token`). A diferencia de un JWT, se revocan:
+//! una a una al salir, y todas al cambiar la contraseña.
 
 use axum::{
     extract::FromRequestParts,
     http::request::Parts,
     response::{IntoResponse, Response},
 };
-use redis::AsyncCommands;
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use super::{repository::Account, token};
 use crate::platform::{error::AppError, state::AppState};
 
 // nodia:si web
@@ -23,41 +22,22 @@ const COOKIE: &str = "session";
 use axum::http::header;
 // nodia:fin
 
+const KIND: &str = "session";
 const TTL_SECONDS: u64 = 30 * 24 * 60 * 60;
 
-pub(super) async fn create(state: &AppState, user_id: Uuid) -> Result<String, AppError> {
-    // Dos UUIDv4: 244 bits del generador del sistema operativo.
-    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
-    let _: () = state
-        .redis
-        .clone()
-        .set_ex(key(state, &token), user_id.to_string(), TTL_SECONDS)
-        .await?;
-    Ok(token)
-}
-
-async fn revoke(state: &AppState, token: &str) -> Result<(), AppError> {
-    let _: () = state.redis.clone().del(key(state, token)).await?;
-    Ok(())
-}
-
-fn key(state: &AppState, token: &str) -> String {
-    let hash: String = Sha256::digest(token.as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    state.redis_key(&format!("session:{hash}"))
+pub(super) async fn create(state: &AppState, account: Account) -> Result<String, AppError> {
+    Ok(token::create(state, KIND, account, TTL_SECONDS).await?)
 }
 
 // nodia:si web
 pub(super) async fn start_cookie(
     state: &AppState,
     jar: CookieJar,
-    user_id: Uuid,
+    account: Account,
 ) -> Result<CookieJar, AppError> {
     // La sesión previa del navegador se descarta: nunca se reutiliza un token al entrar.
     let jar = end_cookie(state, jar).await?;
-    let token = create(state, user_id).await?;
+    let token = create(state, account).await?;
     Ok(jar.add(cookie(state, token, TTL_SECONDS as i64)))
 }
 
@@ -65,7 +45,7 @@ pub(super) async fn end_cookie(state: &AppState, jar: CookieJar) -> Result<Cooki
     let Some(token) = jar.get(COOKIE).map(|cookie| cookie.value().to_owned()) else {
         return Ok(jar);
     };
-    revoke(state, &token).await?;
+    token::revoke(state, KIND, &token).await?;
     Ok(jar.add(cookie(state, String::new(), 0)))
 }
 
@@ -83,7 +63,7 @@ fn cookie(state: &AppState, value: String, seconds: i64) -> Cookie<'static> {
 // nodia:si api
 pub(super) async fn end_bearer(state: &AppState, parts: &Parts) -> Result<(), AppError> {
     match bearer(parts) {
-        Some(token) => revoke(state, &token).await,
+        Some(token) => Ok(token::revoke(state, KIND, &token).await?),
         None => Ok(()),
     }
 }
@@ -120,15 +100,10 @@ impl FromRequestParts<AppState> for CurrentUser {
         let Some(token) = token else {
             return Err(anonymous(parts));
         };
-        let user_id: Option<String> = state
-            .redis
-            .clone()
-            .get(key(state, &token))
+        token::find(state, KIND, &token)
             .await
-            .map_err(|error| AppError::from(error).into_response())?;
-        user_id
-            .and_then(|value| value.parse().ok())
-            .map(|id| Self { id })
+            .map_err(|error| AppError::from(error).into_response())?
+            .map(|account| Self { id: account.id })
             .ok_or_else(|| anonymous(parts))
     }
 }

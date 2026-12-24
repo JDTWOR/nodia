@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Entrar{% endblock %}
+{% block body %}
+<main class="narrow">
+  <h1>Entrar</h1>
+  {% if let Some(error) = error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+  <form class="stack" method="post" action="/login">
+    <label>Correo
+      <input type="email" name="email" value="{{ email }}" autocomplete="username" maxlength="254" required>
+    </label>
+    <label>Contraseña
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button>Entrar</button>
+  </form>
+  {% if can_reset %}<p><a href="/forgot">Olvidé mi contraseña</a></p>{% endif %}
+  {# nodia:si registro #}
+  <p>¿No tienes cuenta? <a href="/register">Créala</a></p>
+  {# nodia:fin #}
+</main>
+{% endblock %}

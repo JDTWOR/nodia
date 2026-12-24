@@ -10,6 +10,10 @@ use tokio::sync::Semaphore;
 
 use super::config::Config;
 
+// nodia:si cuentas
+use super::mail::Mailer;
+// nodia:fin
+
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
@@ -19,10 +23,12 @@ pub struct AppState {
     pub redis: ConnectionManager,
     /// Limita los Argon2 simultáneos: cada uno ocupa ~19 MiB y un núcleo.
     pub password_slots: Arc<Semaphore>,
+    pub mailer: Option<Mailer>,
     // nodia:fin
 }
 
 impl AppState {
+    /// Conecta y aplica las migraciones pendientes.
     pub async fn connect(config: Config) -> Result<Self> {
         let db = PgPoolOptions::new()
             .max_connections(10)
@@ -30,6 +36,11 @@ impl AppState {
             .connect(&config.database_url)
             .await
             .context("no se pudo conectar a PostgreSQL")?;
+        // SQLx toma un advisory lock: dos instancias arrancando a la vez no chocan.
+        sqlx::migrate!()
+            .run(&db)
+            .await
+            .context("fallaron las migraciones")?;
         Self::with_pool(config, db).await
     }
 
@@ -43,6 +54,7 @@ impl AppState {
         let redis = ConnectionManager::new_with_config(client, options)
             .await
             .context("no se pudo conectar a Redis")?;
+        let mailer = config.mail.as_ref().map(Mailer::new).transpose()?;
         // nodia:fin
         Ok(Self {
             db,
@@ -50,6 +62,7 @@ impl AppState {
             // nodia:si cuentas
             redis,
             password_slots: Arc::new(Semaphore::new(2)),
+            mailer,
             // nodia:fin
         })
     }

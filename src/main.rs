@@ -8,10 +8,10 @@ mod recurso;
 
 use std::{io::IsTerminal, path::PathBuf};
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use clap::{Parser, Subcommand, ValueEnum};
 
-use manifiesto::{Cuentas, Tipo};
+use manifiesto::{Cuentas, Manifiesto, Registro, Tipo};
 
 /// Crea proyectos web en Rust con Axum, SQLx y PostgreSQL.
 #[derive(Parser)]
@@ -33,6 +33,9 @@ enum Comando {
         /// Si se omite, pregunta
         #[arg(long, value_enum)]
         cuentas: Option<Cuentas>,
+        /// Quién puede crear cuentas. Si se omite, pregunta
+        #[arg(long, value_enum)]
+        registro: Option<Registro>,
         /// Carpeta donde crearlo
         #[arg(long, default_value = ".")]
         en: PathBuf,
@@ -65,12 +68,29 @@ fn main() -> Result<()> {
             nombre,
             tipo,
             cuentas,
+            registro,
             en,
             simular,
         } => {
             let tipo = elegir(tipo, "Tipo de proyecto", Tipo::Web)?;
             let cuentas = elegir(cuentas, "Cuentas", Cuentas::Usuarios)?;
-            proyecto::crear(&en, &nombre, tipo, cuentas, simular)
+            let registro = if cuentas == Cuentas::No {
+                ensure!(
+                    registro.is_none(),
+                    "--registro solo sirve con --cuentas usuarios"
+                );
+                Registro::default()
+            } else {
+                elegir(registro, "Registro", Registro::Abierto)?
+            };
+            let manifiesto = Manifiesto {
+                version: env!("CARGO_PKG_VERSION").into(),
+                tipo,
+                cuentas,
+                registro,
+                recursos: Vec::new(),
+            };
+            proyecto::crear(&en, &nombre, &manifiesto, simular)
         }
         Comando::Recurso {
             nombre,

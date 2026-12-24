@@ -7,7 +7,6 @@ use super::{config::Config, state::AppState};
 use crate::app::build_router;
 
 pub async fn run() -> Result<()> {
-    dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with_ansi(std::io::stdout().is_terminal())
@@ -16,12 +15,6 @@ pub async fn run() -> Result<()> {
     let config = Config::from_env()?;
     let address = format!("{}:{}", config.host, config.port);
     let state = AppState::connect(config).await?;
-
-    // SQLx toma un advisory lock: dos instancias arrancando a la vez no chocan.
-    sqlx::migrate!()
-        .run(&state.db)
-        .await
-        .context("fallaron las migraciones")?;
 
     let listener = tokio::net::TcpListener::bind(&address)
         .await

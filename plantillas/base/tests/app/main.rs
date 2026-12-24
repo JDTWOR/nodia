@@ -7,5 +7,6 @@ mod client;
 
 // nodia:si cuentas
 mod accounts;
+mod smtp;
 // nodia:fin
 // nodia:pruebas

@@ -2,6 +2,16 @@ use std::{env, str::FromStr};
 
 use anyhow::{Context, Result, anyhow};
 
+// nodia:si cuentas
+#[derive(Clone)]
+pub struct MailConfig {
+    pub smtp_url: String,
+    pub from: String,
+    /// Dirección pública de la app, para los enlaces de los correos.
+    pub app_url: String,
+}
+// nodia:fin
+
 /// Toda la configuración se lee y valida al arrancar. Sin `Debug`: contiene credenciales.
 #[derive(Clone)]
 pub struct Config {
@@ -18,6 +28,8 @@ pub struct Config {
     // nodia:fin
     // nodia:si cuentas
     pub trust_proxy: bool,
+    /// Sin `SMTP_URL` no hay recuperación por correo; queda el comando `nueva-clave`.
+    pub mail: Option<MailConfig>,
     // nodia:fin
 }
 
@@ -36,6 +48,14 @@ impl Config {
             // nodia:fin
             // nodia:si cuentas
             trust_proxy: or_default("TRUST_PROXY", false)?,
+            mail: match env::var("SMTP_URL") {
+                Ok(smtp_url) if !smtp_url.is_empty() => Some(MailConfig {
+                    smtp_url,
+                    from: required("MAIL_FROM")?,
+                    app_url: required("APP_URL")?,
+                }),
+                _ => None,
+            },
             // nodia:fin
         })
     }

@@ -232,6 +232,11 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
     formatear(raiz);
     print!("{}", plan.resumen());
     println!("\nRecurso «{modulo}» listo. La migración se aplica al arrancar con «make dev».");
+    if opciones.compartido && manifiesto.registro_abierto() {
+        println!(
+            "\nOjo: el registro está abierto, así que cualquiera que cree una cuenta verá y editará estos datos."
+        );
+    }
     Ok(())
 }
 
