@@ -5,7 +5,7 @@ Generador de proyectos web en Rust: Axum, SQLx, PostgreSQL, Redis, Askama y HTMX
 ## Uso
 
 ```sh
-cargo install --path .
+cargo install --git https://github.com/JDTWOR/nodia
 
 nodia nuevo mi-tienda --tipo completo --cuentas usuarios
 cd mi-tienda
@@ -37,3 +37,7 @@ pruebas/matriz.sh                                   # las 6 combinaciones, compi
 ```
 
 La matriz necesita `DATABASE_URL` (con permiso para crear bases) y `REDIS_URL`. La primera ejecución compila las dependencias; las siguientes tardan menos de un minuto.
+
+## Licencia
+
+[MIT](LICENSE). Los proyectos que generes son tuyos: puedes usarlos y licenciarlos como quieras.

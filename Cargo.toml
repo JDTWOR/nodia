@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 description = "Generador de proyectos web en Rust: Axum, SQLx, PostgreSQL, Redis y HTMX"
+license = "MIT"
+repository = "https://github.com/JDTWOR/nodia"
 publish = false
 
 [workspace]
