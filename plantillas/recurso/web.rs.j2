@@ -1,0 +1,286 @@
+[% set usuario = "user: CurrentUser," if propio else ("_user: CurrentUser," if cuentas else "") %]
+[% set dueno = ", user.id" if propio else "" %]
+[% set parametro = ", user: CurrentUser" if propio else "" %]
+[% set pasa = ", user" if propio else "" %]
+[## El formulario solo necesita a la persona para listar referencias con dueño. ##]
+[% set parametro_ref = ", user: CurrentUser" if hay.ref_propia else "" %]
+[% set pasa_ref = ", user" if hay.ref_propia else "" %]
+use askama::Template;
+use axum::{
+    Form, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse, Redirect, Response},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use uuid::Uuid;
+
+use super::{
+    model::{[[ estructura ]], [[ estructura ]]Input[% for c in campos if c.opciones %], [[ c.nombre|upper ]][% endfor %]},
+    repository,
+};
+use crate::platform::{
+    error::AppError,
+    state::AppState,
+    validation::{self, FieldErrors},
+    web::render,
+};
+[% if cuentas %]
+use crate::modules::accounts::CurrentUser;
+[% endif %]
+[% for m in destinos %]
+use crate::modules::[[ m.modulo ]];
+[% endfor %]
+
+const PAGE_SIZE: usize = 20;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/[[ ruta ]]", get(index).post(create))
+        .route("/[[ ruta ]]/rows", get(rows))
+        .route("/[[ ruta ]]/new", get(new))
+        .route("/[[ ruta ]]/{id}", post(update).delete(remove))
+        .route("/[[ ruta ]]/{id}/edit", get(edit))
+}
+
+/// El formulario tal como lo escribió la persona: se devuelve intacto si hay errores.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct [[ estructura ]]Form {
+[% for c in campos %]
+    [[ c.nombre ]]: [% if c.tipo == "bool" %]Option<String>[% else %]String[% endif %],
+[% endfor %]
+}
+
+impl From<[[ estructura ]]> for [[ estructura ]]Form {
+    fn from(item: [[ estructura ]]) -> Self {
+        Self {
+[% for c in campos %]
+[% if c.tipo == "bool" %]
+            [[ c.nombre ]]: item.[[ c.nombre ]].then(|| "on".to_owned()),
+[% elif c.rust == "String" %]
+            [[ c.nombre ]]: item.[[ c.nombre ]][% if c.opcional %].unwrap_or_default()[% endif %],
+[% elif c.tipo == "dinero" %]
+            [[ c.nombre ]]: [% if c.opcional %]item.[[ c.nombre ]].map(validation::money_text).unwrap_or_default()[% else %]validation::money_text(item.[[ c.nombre ]])[% endif %],
+[% else %]
+            [[ c.nombre ]]: item.[[ c.nombre ]][% if c.opcional %].map(|value| value.to_string()).unwrap_or_default()[% else %].to_string()[% endif %],
+[% endif %]
+[% endfor %]
+        }
+    }
+}
+
+impl [[ estructura ]]Form {
+    fn to_input(&self) -> Result<[[ estructura ]]Input, AppError> {
+        let [% if hay.conversion %]mut [% endif %]errors = FieldErrors::default();
+        let input = [[ estructura ]]Input {
+[% for c in campos %]
+[% if c.tipo == "bool" %]
+            [[ c.nombre ]]: self.[[ c.nombre ]].is_some(),
+[% elif c.opciones and c.opcional %]
+            [[ c.nombre ]]: Some(self.[[ c.nombre ]].clone()).filter(|value| !value.is_empty()),
+[% elif c.rust == "String" %]
+            [[ c.nombre ]]: [% if c.opcional %]Some(self.[[ c.nombre ]].clone())[% else %]self.[[ c.nombre ]].clone()[% endif %],
+[% else %]
+[% set f = {"entero": "integer", "dinero": "money", "fecha": "date", "ref": "uuid"}[c.tipo] %]
+[% set d = {"entero": "0", "dinero": "0", "fecha": "time::Date::MIN", "ref": "Uuid::nil()"}[c.tipo] %]
+            [[ c.nombre ]]: errors.parse[% if c.opcional %]_optional[% endif %]("[[ c.nombre ]]", &self.[[ c.nombre ]], validation::[[ f ]][% if not c.opcional %], [[ d ]][% endif %]),
+[% endif %]
+[% endfor %]
+        };
+        input.validated(errors)
+    }
+}
+
+struct Row {
+    id: Uuid,
+    cells: Vec<String>,
+}
+
+struct Page {
+    rows: Vec<Row>,
+    search: String,
+    next: Option<Uuid>,
+}
+
+/// Página completa.
+#[derive(Template)]
+#[template(path = "[[ modulo ]]/index.html")]
+struct IndexPage {
+    page: Page,
+}
+
+/// Solo filas: lo que piden la búsqueda y «Ver más».
+#[derive(Template)]
+#[template(path = "[[ modulo ]]/rows.html")]
+struct RowsFragment {
+    page: Page,
+}
+
+#[derive(Template)]
+#[template(path = "[[ modulo ]]/form.html")]
+struct FormPage {
+    /// `None` al crear.
+    id: Option<Uuid>,
+    form: [[ estructura ]]Form,
+    errors: FieldErrors,
+[% for m in destinos %]
+    [[ m.modulo ]]: Vec<(Uuid, String)>,
+[% endfor %]
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ListParams {
+    q: String,
+    before: Option<Uuid>,
+}
+
+async fn index(
+    State(state): State<AppState>,
+    [[ usuario ]]
+    Query(params): Query<ListParams>,
+) -> Result<impl IntoResponse, AppError> {
+    let page = load(&state[[ pasa ]], params).await?;
+    render(&IndexPage { page })
+}
+
+async fn rows(
+    State(state): State<AppState>,
+    [[ usuario ]]
+    Query(params): Query<ListParams>,
+) -> Result<impl IntoResponse, AppError> {
+    let page = load(&state[[ pasa ]], params).await?;
+    render(&RowsFragment { page })
+}
+
+async fn new([% if destinos %]State(state): State<AppState>, [% endif %][[ "user: CurrentUser" if hay.ref_propia else ("_user: CurrentUser" if cuentas else "") ]]) -> Result<Response, AppError> {
+    form_page([% if destinos %]&state[[ pasa_ref ]], [% endif %]None, [[ estructura ]]Form::default(), FieldErrors::default())[% if destinos %].await[% endif %]
+
+}
+
+async fn edit(
+    State(state): State<AppState>,
+    [[ usuario ]]
+    Path(id): Path<Uuid>,
+) -> Result<Response, AppError> {
+    let item = repository::find(&state.db[[ dueno ]], id).await?;
+    form_page([% if destinos %]&state[[ pasa_ref ]], [% endif %]Some(id), item.into(), FieldErrors::default())[% if destinos %].await[% endif %]
+
+}
+
+async fn create(
+    State(state): State<AppState>,
+    [[ usuario ]]
+    Form(form): Form<[[ estructura ]]Form>,
+) -> Result<Response, AppError> {
+    let saved = match form.to_input() {
+        Ok(input) => repository::create(&state.db[[ dueno ]], &input).await,
+        Err(error) => Err(error),
+    };
+    finish([% if destinos %]&state[[ pasa_ref ]], [% endif %]None, form, saved)[% if destinos %].await[% endif %]
+
+}
+
+async fn update(
+    State(state): State<AppState>,
+    [[ usuario ]]
+    Path(id): Path<Uuid>,
+    Form(form): Form<[[ estructura ]]Form>,
+) -> Result<Response, AppError> {
+    let saved = match form.to_input() {
+        Ok(input) => repository::update(&state.db[[ dueno ]], id, &input).await,
+        Err(error) => Err(error),
+    };
+    finish([% if destinos %]&state[[ pasa_ref ]], [% endif %]Some(id), form, saved)[% if destinos %].await[% endif %]
+
+}
+
+/// 200 con cuerpo vacío: HTMX quita la fila. Con 204 no haría ningún cambio.
+async fn remove(
+    State(state): State<AppState>,
+    [[ usuario ]]
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    repository::delete(&state.db[[ dueno ]], id).await?;
+    Ok(StatusCode::OK)
+}
+
+/// Guardado: vuelve a la lista. Datos no válidos: el formulario con sus errores.
+[% if destinos %]async [% endif %]fn finish(
+[% if destinos %]
+    state: &AppState[[ parametro_ref ]],
+[% endif %]
+    id: Option<Uuid>,
+    form: [[ estructura ]]Form,
+    saved: Result<[[ estructura ]], AppError>,
+) -> Result<Response, AppError> {
+    match saved {
+        Ok(_) => Ok(Redirect::to("/[[ ruta ]]").into_response()),
+        Err(AppError::Invalid(errors)) => {
+            let page = form_page([% if destinos %]state[[ pasa_ref ]], [% endif %]id, form, errors)[% if destinos %].await[% endif %]?;
+            Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response())
+        }
+        Err(error) => Err(error),
+    }
+}
+
+[% if destinos %]async [% endif %]fn form_page(
+[% if destinos %]
+    state: &AppState[[ parametro_ref ]],
+[% endif %]
+    id: Option<Uuid>,
+    form: [[ estructura ]]Form,
+    errors: FieldErrors,
+) -> Result<Response, AppError> {
+    let page = render(&FormPage {
+        id,
+        form,
+        errors,
+[% for m in destinos %]
+        [[ m.modulo ]]: [[ m.modulo ]]::options(&state.db[% if m.propio %], user.id[% endif %]).await?,
+[% endfor %]
+    })?;
+    Ok(page.into_response())
+}
+
+async fn load(state: &AppState[[ parametro ]], params: ListParams) -> Result<Page, AppError> {
+    let search = params.q.trim().to_owned();
+    // Se pide uno de más para saber si hay otra página sin hacer COUNT.
+    let limit = PAGE_SIZE as i64 + 1;
+    let mut items = repository::list(&state.db[[ dueno ]][% if titulo %], &search[% endif %], params.before, limit).await?;
+    let has_more = items.len() > PAGE_SIZE;
+    items.truncate(PAGE_SIZE);
+    let next = items.last().filter(|_| has_more).map(|item| item.id);
+[% for c in campos if c.destino %]
+    let ids: Vec<Uuid> = items.iter().[% if c.opcional %]filter_map[% else %]map[% endif %](|item| item.[[ c.nombre ]]).collect();
+    let [[ c.nombre ]]_names = [[ c.destino.modulo ]]::names(&state.db[% if c.destino.propio %], user.id[% endif %], &ids).await?;
+[% endfor %]
+    let rows = items
+        .into_iter()
+        .map(|item| Row {
+            id: item.id,
+            cells: vec![
+[% for c in campos if c.tipo != "parrafo" %]
+[% if c.tipo == "texto" %]
+                item.[[ c.nombre ]][% if c.opcional %].unwrap_or_default()[% endif %],
+[% elif c.tipo == "bool" %]
+                if item.[[ c.nombre ]] { "Sí" } else { "No" }.to_owned(),
+[% elif c.tipo == "opciones" %]
+                [% if c.opcional %]item.[[ c.nombre ]].map(|value| validation::option_label([[ c.nombre|upper ]], &value)).unwrap_or_default()[% else %]validation::option_label([[ c.nombre|upper ]], &item.[[ c.nombre ]])[% endif %],
+[% elif c.tipo == "ref" %]
+                [% if c.opcional %]item.[[ c.nombre ]].and_then(|id| [[ c.nombre ]]_names.get(&id).cloned())[% else %][[ c.nombre ]]_names.get(&item.[[ c.nombre ]]).cloned()[% endif %].unwrap_or_default(),
+[% elif c.tipo == "entero" %]
+                item.[[ c.nombre ]][% if c.opcional %].map(|value| value.to_string()).unwrap_or_default()[% else %].to_string()[% endif %],
+[% else %]
+[% set f = {"dinero": "money_text", "fecha": "date_text"}[c.tipo] %]
+                [% if c.opcional %]item.[[ c.nombre ]].map(validation::[[ f ]]).unwrap_or_default()[% else %]validation::[[ f ]](item.[[ c.nombre ]])[% endif %],
+[% endif %]
+[% endfor %]
+                validation::date_text(item.created_at.date()),
+            ],
+        })
+        .collect();
+    Ok(Page { rows, search, next })
+}

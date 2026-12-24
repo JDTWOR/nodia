@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: plantilla_app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports: ["127.0.0.1:${PG_PORT:-5440}:5432"]
+    # Desde PostgreSQL 18 el volumen va en /var/lib/postgresql, no en .../data.
+    volumes: ["postgres_data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d plantilla_app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # nodia:si cuentas
+  redis:
+    image: redis:8-alpine
+    # Guarda las sesiones: con AOF sobreviven a un reinicio.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6390}:6379"]
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  # nodia:fin
+
+volumes:
+  postgres_data:
+  # nodia:si cuentas
+  redis_data:
+  # nodia:fin

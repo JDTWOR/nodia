@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Plantilla App{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ crate::platform::assets::css_url() }}">
+  <!-- 422 reemplaza su destino (formulario con errores); los demás errores van a #alerts. -->
+  <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#alerts","swapOverride":"innerHTML"}]}'>
+  <script defer src="{{ crate::platform::assets::htmx_url() }}"></script>
+  <script defer src="{{ crate::platform::assets::js_url() }}"></script>
+</head>
+<body>
+  <div id="alerts" role="alert"></div>
+  {% block body %}{% endblock %}
+</body>
+</html>

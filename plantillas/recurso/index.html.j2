@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}[[ etiqueta_plural ]]{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>[[ etiqueta_plural ]]</h1>
+  <a class="button" href="/[[ ruta ]]/new">Agregar</a>
+</div>
+[% if titulo %]
+<form action="/[[ ruta ]]" role="search">
+  <label>Buscar
+    <input type="search" name="q" value="{{ page.search }}" autocomplete="off"
+      hx-get="/[[ ruta ]]/rows" hx-target="#rows" hx-trigger="input changed delay:300ms" hx-sync="this:replace">
+  </label>
+</form>
+[% endif %]
+<div class="table">
+  <table>
+    <thead>
+      <tr>
+[% for c in campos if c.tipo != "parrafo" %]
+        <th scope="col">[[ c.etiqueta ]]</th>
+[% endfor %]
+        <th scope="col">Creado</th>
+        <th scope="col"><span class="visually-hidden">Acciones</span></th>
+      </tr>
+    </thead>
+    <tbody id="rows">
+      {% include "[[ modulo ]]/rows.html" %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

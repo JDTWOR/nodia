@@ -1,0 +1,33 @@
+CREATE TABLE [[ modulo ]] (
+    id UUID PRIMARY KEY,
+[% if propio %]
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+[% endif %]
+[% for c in campos %]
+    [[ c.nombre ]] [[ c.sql ]][% if not c.opcional %] NOT NULL[% endif %]
+[% if c.max %] CHECK (char_length([[ c.nombre ]]) BETWEEN 1 AND [[ c.max ]])[% endif %]
+[% if c.tipo == "opciones" %] CHECK ([[ c.nombre ]] IN ([% for o in c.opciones %]'[[ o.valor ]]'[% if not loop.last %], [% endif %][% endfor %]))[% endif %],
+[% endfor %]
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+[%- if propio %],
+    -- Sirve para listar por dueño y para que otras tablas exijan el mismo dueño.
+    UNIQUE (user_id, id)
+[%- endif %]
+[%- for c in campos if c.unico %],
+    CONSTRAINT [[ modulo ]]_[[ c.nombre ]]_key UNIQUE ([% if propio %]user_id, [% endif %][[ c.nombre ]])
+[%- endfor %]
+[%- for c in campos if c.destino %],
+    CONSTRAINT [[ modulo ]]_[[ c.nombre ]]_fkey
+[%- if c.destino.propio %]
+ FOREIGN KEY (user_id, [[ c.nombre ]]) REFERENCES [[ c.destino.modulo ]] (user_id, id)
+[%- else %]
+ FOREIGN KEY ([[ c.nombre ]]) REFERENCES [[ c.destino.modulo ]] (id)
+[%- endif %]
+[%- endfor %]
+
+);
+[% for c in campos if c.destino %]
+
+CREATE INDEX [[ modulo ]]_[[ c.nombre ]]_idx ON [[ modulo ]] ([% if c.destino.propio %]user_id, [% endif %][[ c.nombre ]]);
+[% endfor %]

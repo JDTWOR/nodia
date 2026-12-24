@@ -1,0 +1,14 @@
+//! [[ etiqueta_plural ]].
+
+mod model;
+mod repository;
+
+[% if web %]
+pub(super) mod web;
+[% endif %]
+[% if api %]
+pub(super) mod api;
+[% endif %]
+
+/// Para que otros módulos muestren o elijan un registro sin consultar esta tabla.
+pub use repository::{names, options};

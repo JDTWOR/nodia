@@ -1,0 +1,149 @@
+[% if propio %]
+//! Todas las consultas reciben `user_id`: así no se puede olvidar el dueño.
+
+[% endif %]
+[% set dueno = ", user_id: Uuid" if propio else "" %]
+use std::collections::HashMap;
+
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use super::model::{[[ estructura ]], [[ estructura ]]Input};
+use crate::platform::error::AppError;
+
+/// Paginación por cursor: `before` es el id del último registro ya mostrado.
+pub(super) async fn list(
+    db: &PgPool[[ dueno ]],
+[% if titulo %]
+    search: &str,
+[% endif %]
+    before: Option<Uuid>,
+    limit: i64,
+) -> sqlx::Result<Vec<[[ estructura ]]>> {
+    sqlx::query_as(
+        "SELECT id, [[ columnas ]], created_at[% if api %], updated_at[% endif %]
+         FROM [[ modulo ]]
+         WHERE ($1::uuid IS NULL OR id < $1)
+[% if propio %]
+           AND user_id = $3
+[% endif %]
+[% if titulo %]
+           AND strpos(lower([[ titulo ]]), lower($[[ 4 if propio else 3 ]])) > 0
+[% endif %]
+         ORDER BY id DESC
+         LIMIT $2",
+    )
+    .bind(before)
+    .bind(limit)
+[% if propio %]
+    .bind(user_id)
+[% endif %]
+[% if titulo %]
+    .bind(search)
+[% endif %]
+    .fetch_all(db)
+    .await
+}
+
+pub(super) async fn find(db: &PgPool[[ dueno ]], id: Uuid) -> Result<[[ estructura ]], AppError> {
+    sqlx::query_as(
+        "SELECT id, [[ columnas ]], created_at[% if api %], updated_at[% endif %]
+         FROM [[ modulo ]] WHERE id = $1[% if propio %] AND user_id = $2[% endif %]",
+    )
+    .bind(id)
+[% if propio %]
+    .bind(user_id)
+[% endif %]
+    .fetch_optional(db)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+pub(super) async fn create(db: &PgPool[[ dueno ]], input: &[[ estructura ]]Input) -> Result<[[ estructura ]], AppError> {
+    let row = sqlx::query_as(
+        "INSERT INTO [[ modulo ]] (id, [% if propio %]user_id, [% endif %][[ columnas ]])
+         VALUES ($1, [% if propio %]$2, [% endif %][[ valores ]])
+         RETURNING id, [[ columnas ]], created_at[% if api %], updated_at[% endif %]",
+    )
+    .bind(Uuid::now_v7())
+[% if propio %]
+    .bind(user_id)
+[% endif %]
+[% for c in campos %]
+    .bind([% if c.rust == "String" %]&[% endif %]input.[[ c.nombre ]])
+[% endfor %]
+    .fetch_one(db)
+    .await[% if hay.restriccion %].map_err(constraint_error)[% endif %]?;
+    Ok(row)
+}
+
+pub(super) async fn update(db: &PgPool[[ dueno ]], id: Uuid, input: &[[ estructura ]]Input) -> Result<[[ estructura ]], AppError> {
+    sqlx::query_as(
+        "UPDATE [[ modulo ]]
+         SET [% for c in campos %][[ c.nombre ]] = $[[ loop.index0 + primero ]], [% endfor %]updated_at = now()
+         WHERE id = $1[% if propio %] AND user_id = $2[% endif %]
+
+         RETURNING id, [[ columnas ]], created_at[% if api %], updated_at[% endif %]",
+    )
+    .bind(id)
+[% if propio %]
+    .bind(user_id)
+[% endif %]
+[% for c in campos %]
+    .bind([% if c.rust == "String" %]&[% endif %]input.[[ c.nombre ]])
+[% endfor %]
+    .fetch_optional(db)
+    .await[% if hay.restriccion %].map_err(constraint_error)[% endif %]?
+    .ok_or(AppError::NotFound)
+}
+
+pub(super) async fn delete(db: &PgPool[[ dueno ]], id: Uuid) -> Result<(), AppError> {
+    let result = sqlx::query("DELETE FROM [[ modulo ]] WHERE id = $1[% if propio %] AND user_id = $2[% endif %]")
+        .bind(id)
+[% if propio %]
+        .bind(user_id)
+[% endif %]
+        .execute(db)
+        .await
+        .map_err(AppError::from_delete)?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
+/// Id y nombre de cada registro, para una lista desplegable.
+pub async fn options(db: &PgPool[[ dueno ]]) -> sqlx::Result<Vec<(Uuid, String)>> {
+    sqlx::query_as("SELECT id, [[ titulo or "id::text" ]] FROM [[ modulo ]][% if propio %] WHERE user_id = $1[% endif %] ORDER BY 2 LIMIT 500")
+[% if propio %]
+        .bind(user_id)
+[% endif %]
+        .fetch_all(db)
+        .await
+}
+
+pub async fn names(db: &PgPool[[ dueno ]], ids: &[Uuid]) -> sqlx::Result<HashMap<Uuid, String>> {
+    let rows: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, [[ titulo or "id::text" ]] FROM [[ modulo ]] WHERE id = ANY($1)[% if propio %] AND user_id = $2[% endif %]")
+        .bind(ids)
+[% if propio %]
+        .bind(user_id)
+[% endif %]
+        .fetch_all(db)
+        .await?;
+    Ok(rows.into_iter().collect())
+}
+[% if hay.restriccion %]
+
+/// La base decide duplicados y referencias; aquí se convierten en errores de campo.
+fn constraint_error(error: sqlx::Error) -> AppError {
+    match error.as_database_error().and_then(|error| error.constraint()) {
+[% for c in campos if c.unico %]
+        Some("[[ modulo ]]_[[ c.nombre ]]_key") => AppError::invalid("[[ c.nombre ]]", "Ya existe un registro con este valor."),
+[% endfor %]
+[% for c in campos if c.destino %]
+        Some("[[ modulo ]]_[[ c.nombre ]]_fkey") => AppError::invalid("[[ c.nombre ]]", "El registro elegido no existe."),
+[% endfor %]
+        _ => error.into(),
+    }
+}
+[% endif %]

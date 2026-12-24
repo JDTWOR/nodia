@@ -1,0 +1,3 @@
+# Solo para desarrollar la plantilla: evita que `target/` quede dentro. No se copia.
+[build]
+target-dir = "../../target/base"

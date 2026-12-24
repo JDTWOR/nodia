@@ -1,0 +1,76 @@
+[package]
+name = "plantilla-app"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "api"
+path = "src/bin/api.rs"
+
+[dependencies]
+anyhow = "1"
+# nodia:si cuentas
+argon2 = { version = "0.6", features = ["getrandom"] }
+# nodia:fin
+# nodia:si web
+askama = "0.16"
+# nodia:fin
+axum = "0.8"
+# nodia:si web y cuentas
+axum-extra = { version = "0.12", default-features = false, features = ["cookie"] }
+# nodia:fin
+dotenvy = "0.15"
+# nodia:si cuentas
+redis = { version = "1", default-features = false, features = ["connection-manager", "script", "tokio-comp"] }
+# nodia:fin
+serde = { version = "1", features = ["derive"] }
+# nodia:si web o cuentas
+sha2 = "0.11"
+# nodia:fin
+sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "time", "tls-rustls-ring-webpki", "uuid"] }
+time = { version = "0.3", features = ["formatting", "macros", "parsing", "serde-human-readable"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower = "0.5"
+tower-http = { version = "0.7", features = ["catch-panic", "compression-gzip", "request-id", "timeout", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+# nodia:si api
+utoipa = { version = "6", features = ["time", "uuid"] }
+utoipa-axum = "0.3"
+# nodia:fin
+uuid = { version = "1", features = ["serde", "v4", "v7"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+serde_json = "1"
+tower = { version = "0.5", features = ["util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# Menos símbolos de depuración: `target/` ocupa mucho menos y enlaza más rápido.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# nodia:si cuentas
+# Sin optimizar, cada Argon2 tarda cerca de un segundo en desarrollo y tests.
+[profile.dev.package.argon2]
+opt-level = 3
+debug = false
+
+[profile.dev.package.blake2]
+opt-level = 3
+debug = false
+
+# nodia:fin
+[profile.release]
+lto = "thin"
+strip = true

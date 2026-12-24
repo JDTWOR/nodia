@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/">Plantilla App</a>
+  <nav aria-label="Principal">{% include "nav.html" %}</nav>
+  {# nodia:si cuentas #}
+  <form method="post" action="/logout"><button class="quiet">Salir</button></form>
+  {# nodia:fin #}
+</header>
+<main>{% block content %}{% endblock %}</main>
+{% endblock %}

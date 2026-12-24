@@ -1,0 +1,14 @@
+{% for row in page.rows %}
+<tr>
+  {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
+  <td class="actions">
+    <a href="/[[ ruta ]]/{{ row.id }}/edit">Editar</a>
+    <button class="quiet" hx-delete="/[[ ruta ]]/{{ row.id }}" hx-target="closest tr" hx-swap="outerHTML" hx-confirm="¿Eliminar este registro?">Eliminar</button>
+  </td>
+</tr>
+{% else %}
+<tr><td class="muted" colspan="100">{% if page.search.is_empty() %}Todavía no hay registros.{% else %}Nada coincide con la búsqueda.{% endif %}</td></tr>
+{% endfor %}
+{% if let Some(next) = page.next %}
+<tr><td colspan="100"><button class="quiet" hx-get="/[[ ruta ]]/rows?before={{ next }}&amp;q={{ page.search|urlencode }}" hx-target="closest tr" hx-swap="outerHTML">Ver más</button></td></tr>
+{% endif %}

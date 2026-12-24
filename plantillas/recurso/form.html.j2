@@ -1,0 +1,45 @@
+{% extends "layout.html" %}
+{% block title %}{% if id.is_some() %}Editar{% else %}Agregar{% endif %} [[ etiqueta|lower ]]{% endblock %}
+{% block content %}
+<h1>{% if id.is_some() %}Editar{% else %}Agregar{% endif %} [[ etiqueta|lower ]]</h1>
+<form class="stack" method="post" action="/[[ ruta ]]{% if let Some(id) = id %}/{{ id }}{% endif %}">
+[% for c in campos %]
+[% set aria %]{% if errors.get("[[ c.nombre ]]").is_some() %} aria-invalid="true" aria-describedby="[[ c.nombre ]]-error"{% endif %}[% endset %]
+[% set requerido = "" if c.opcional else " required" %]
+  <div>
+[% if c.tipo == "bool" %]
+    <label class="check"><input type="checkbox" name="[[ c.nombre ]]"{% if form.[[ c.nombre ]].is_some() %} checked{% endif %}> [[ c.etiqueta ]]</label>
+[% else %]
+    <label>[[ c.etiqueta ]][% if c.opcional %] (opcional)[% endif %]
+
+[% if c.tipo == "parrafo" %]
+      <textarea name="[[ c.nombre ]]" rows="4" maxlength="[[ c.max ]]"[[ requerido ]][[ aria ]]>{{ form.[[ c.nombre ]] }}</textarea>
+[% elif c.tipo == "opciones" %]
+      <select name="[[ c.nombre ]]"[[ requerido ]][[ aria ]]>
+        <option value="">Elige una opción</option>
+[% for o in c.opciones %]
+        <option value="[[ o.valor ]]"{% if form.[[ c.nombre ]] == "[[ o.valor ]]" %} selected{% endif %}>[[ o.etiqueta ]]</option>
+[% endfor %]
+      </select>
+[% elif c.tipo == "ref" %]
+      <select name="[[ c.nombre ]]"[[ requerido ]][[ aria ]]>
+        <option value="">Elige una opción</option>
+        {% for (value, label) in [[ c.destino.modulo ]] %}
+        <option value="{{ value }}"{% if form.[[ c.nombre ]] == value.to_string() %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+[% else %]
+[% set atributos = {"texto": 'type="text" maxlength="200"', "entero": 'type="number" step="1"', "dinero": 'type="text" inputmode="decimal"', "fecha": 'type="date"'}[c.tipo] %]
+      <input [[ atributos ]] name="[[ c.nombre ]]" value="{{ form.[[ c.nombre ]] }}"[[ requerido ]][[ aria ]]>
+[% endif %]
+    </label>
+[% endif %]
+    {% if let Some(message) = errors.get("[[ c.nombre ]]") %}<p class="notice" id="[[ c.nombre ]]-error">{{ message }}</p>{% endif %}
+  </div>
+[% endfor %]
+  <div class="form-actions">
+    <button>Guardar</button>
+    <a href="/[[ ruta ]]">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

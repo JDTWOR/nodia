@@ -1,0 +1,25 @@
+[package]
+name = "nodia"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Generador de proyectos web en Rust: Axum, SQLx, PostgreSQL, Redis y HTMX"
+publish = false
+
+[workspace]
+exclude = ["plantillas"]
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+dialoguer = { version = "0.12", default-features = false }
+include_dir = "0.7"
+minijinja = { version = "3", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"

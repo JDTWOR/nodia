@@ -1,0 +1,173 @@
+[% set cliente = "client" if hay.ref_requerida else "_client" %]
+use axum::http::StatusCode;
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::client::Client;
+
+/// Crea un registro de ejemplo; otros recursos lo usan para sus referencias.
+pub async fn crear(client: &mut Client) -> Uuid {
+[% if api %]
+    let body = json(client).await;
+    let reply = client.json("POST", "/api/v1/[[ ruta ]]", &body).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    reply.json()["id"].as_str().unwrap().parse().unwrap()
+[% else %]
+    let body = form(client).await;
+    let reply = client.form("POST", "/[[ ruta ]]", &body).await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+    sqlx::query_scalar("SELECT id FROM [[ modulo ]] ORDER BY id DESC LIMIT 1")
+        .fetch_one(&client.db)
+        .await
+        .unwrap()
+[% endif %]
+}
+[% if api %]
+
+async fn json([[ cliente ]]: &mut Client) -> serde_json::Value {
+    serde_json::json!({
+[% for c in campos if not c.opcional %]
+[% if c.unico and c.tipo == "texto" %]
+        "[[ c.nombre ]]": Uuid::new_v4().to_string(),
+[% elif c.unico %]
+        "[[ c.nombre ]]": Uuid::new_v4().as_fields().0,
+[% elif c.destino %]
+        "[[ c.nombre ]]": super::[[ c.destino.modulo ]]::crear(client).await,
+[% elif c.opciones %]
+        "[[ c.nombre ]]": "[[ c.opciones[0].valor ]]",
+[% else %]
+        "[[ c.nombre ]]": [[ {"texto": '"<b>Ejemplo</b>"', "parrafo": '"Ejemplo"', "entero": "7", "dinero": "125050", "bool": "true", "fecha": '"2026-01-31"'}[c.tipo] ]],
+[% endif %]
+[% endfor %]
+    })
+}
+[% endif %]
+[% if web %]
+
+async fn form([[ cliente ]]: &mut Client) -> String {
+    [
+[% for c in campos if not c.opcional %]
+[% if c.unico and c.tipo == "texto" %]
+        format!("[[ c.nombre ]]={}", Uuid::new_v4()),
+[% elif c.unico %]
+        format!("[[ c.nombre ]]={}", Uuid::new_v4().as_fields().0),
+[% elif c.destino %]
+        format!("[[ c.nombre ]]={}", super::[[ c.destino.modulo ]]::crear(client).await),
+[% elif c.opciones %]
+        "[[ c.nombre ]]=[[ c.opciones[0].valor ]]".to_owned(),
+[% else %]
+        "[[ c.nombre ]]=[[ {"texto": "<b>Ejemplo</b>", "parrafo": "Ejemplo", "entero": "7", "dinero": "1250.50", "bool": "on", "fecha": "2026-01-31"}[c.tipo] ]]".to_owned(),
+[% endif %]
+[% endfor %]
+    ]
+    .join("&")
+}
+[% endif %]
+[% if api %]
+
+#[sqlx::test]
+async fn api(db: PgPool) {
+    let mut client = Client::new(&db).await;
+[% if cuentas %]
+    let mut other = client.other();
+    let reply = client.get("/api/v1/[[ ruta ]]").await;
+    assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    client.register("ana@example.com").await;
+    other.register("luis@example.com").await;
+[% endif %]
+
+    let id = crear(&mut client).await;
+    let uri = format!("/api/v1/[[ ruta ]]/{id}");
+    assert_eq!(client.get(&uri).await.status, StatusCode::OK);
+    let list = client.get("/api/v1/[[ ruta ]]?limit=1").await.json();
+    assert_eq!(list["items"][0]["id"], id.to_string());
+
+    let body = json(&mut client).await;
+[% if cuentas %]
+[% if propio %]
+    // Otra cuenta no puede verlo, cambiarlo ni borrarlo.
+    assert_eq!(other.get(&uri).await.status, StatusCode::NOT_FOUND);
+    let reply = other.json("PUT", &uri, &body).await;
+    assert_ne!(reply.status, StatusCode::OK);
+    let reply = other.json("DELETE", &uri, &body).await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    let list = other.get("/api/v1/[[ ruta ]]").await.json();
+    assert_eq!(list["items"].as_array().unwrap().len(), 0);
+[% else %]
+    // Compartido: cualquier cuenta lo ve.
+    assert_eq!(other.get(&uri).await.status, StatusCode::OK);
+[% endif %]
+[% endif %]
+
+    let reply = client.json("PUT", &uri, &body).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+[% if hay.unico_requerido %]
+    let reply = client.json("POST", "/api/v1/[[ ruta ]]", &body).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+[% endif %]
+[% for c in campos if c.max and not c.opcional %]
+[% if loop.first %]
+    let mut invalid = body.clone();
+    invalid["[[ c.nombre ]]"] = "  ".into();
+    let reply = client.json("POST", "/api/v1/[[ ruta ]]", &invalid).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.json()["error"]["fields"]["[[ c.nombre ]]"].is_string());
+[% endif %]
+[% endfor %]
+
+    let reply = client.json("DELETE", &uri, &body).await;
+    assert_eq!(reply.status, StatusCode::NO_CONTENT);
+    assert_eq!(client.get(&uri).await.status, StatusCode::NOT_FOUND);
+}
+[% endif %]
+[% if web %]
+
+#[sqlx::test]
+async fn web(db: PgPool) {
+    let mut client = Client::new(&db).await;
+[% if cuentas %]
+    let mut other = client.other();
+    let reply = client.get("/[[ ruta ]]").await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER);
+    client.register("ana@example.com").await;
+    other.register("luis@example.com").await;
+[% endif %]
+
+    let id = crear(&mut client).await;
+    let uri = format!("/[[ ruta ]]/{id}");
+    let edit = format!("{uri}/edit");
+    let list = client.get("/[[ ruta ]]").await.body;
+    assert!(list.contains(&uri));
+    assert!(!list.contains("<b>"), "el texto debe ir escapado");
+    assert_eq!(client.get("/[[ ruta ]]/new").await.status, StatusCode::OK);
+    assert_eq!(client.get(&edit).await.status, StatusCode::OK);
+
+    let body = form(&mut client).await;
+[% if cuentas %]
+[% if propio %]
+    // Otra cuenta no puede verlo, cambiarlo ni borrarlo.
+    assert!(!other.get("/[[ ruta ]]").await.body.contains(&uri));
+    assert_eq!(other.get(&edit).await.status, StatusCode::NOT_FOUND);
+    let reply = other.form("POST", &uri, &body).await;
+    assert_ne!(reply.status, StatusCode::SEE_OTHER);
+    let reply = other.form("DELETE", &uri, "").await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+[% else %]
+    // Compartido: cualquier cuenta lo ve.
+    assert!(other.get("/[[ ruta ]]").await.body.contains(&uri));
+[% endif %]
+[% endif %]
+
+    let reply = client.form("POST", &uri, &body).await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER, "{}", reply.body);
+[% if hay.requerido %]
+    let reply = client.form("POST", "/[[ ruta ]]", "").await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(reply.body.contains("aria-invalid"));
+[% endif %]
+
+    let reply = client.form("DELETE", &uri, "").await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(client.get(&edit).await.status, StatusCode::NOT_FOUND);
+}
+[% endif %]

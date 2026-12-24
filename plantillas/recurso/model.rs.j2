@@ -1,0 +1,84 @@
+[% if api %]
+use serde::{Deserialize, Serialize};
+[% endif %]
+use time::OffsetDateTime;
+[% if hay.fecha %]
+use time::Date;
+[% endif %]
+use uuid::Uuid;
+
+use crate::platform::{error::AppError, validation::FieldErrors};
+[% if hay.opciones %]
+use crate::platform::validation::Options;
+[% endif %]
+
+[% for c in campos if c.opciones %]
+pub(super) const [[ c.nombre|upper ]]: Options = &[
+[% for o in c.opciones %]
+    ("[[ o.valor ]]", "[[ o.etiqueta ]]"),
+[% endfor %]
+];
+
+[% endfor %]
+#[derive(Debug, sqlx::FromRow)]
+[% if api %]
+#[derive(Serialize, utoipa::ToSchema)]
+[% endif %]
+pub struct [[ estructura ]] {
+    pub id: Uuid,
+[% for c in campos %]
+[% if c.tipo == "dinero" %]
+    /// En centavos.
+[% endif %]
+    pub [[ c.nombre ]]: [% if c.opcional %]Option<[[ c.rust ]]>[% else %][[ c.rust ]][% endif %],
+[% endfor %]
+[% if api %]
+    #[serde(with = "time::serde::rfc3339")]
+[% endif %]
+    pub created_at: OffsetDateTime,
+[% if api %]
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+[% endif %]
+}
+
+/// Lo que se puede escribir, venga de un formulario o de la API.
+#[derive(Debug)]
+[% if api %]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+[% endif %]
+pub struct [[ estructura ]]Input {
+[% for c in campos %]
+[% if c.tipo == "dinero" %]
+    /// En centavos.
+[% elif c.opciones %]
+    /// Uno de: [% for o in c.opciones %]`[[ o.valor ]]`[% if not loop.last %], [% endif %][% endfor %].
+[% elif c.max %]
+    /// Hasta [[ c.max ]] caracteres.
+[% endif %]
+    pub [[ c.nombre ]]: [% if c.opcional %]Option<[[ c.rust ]]>[% else %][[ c.rust ]][% endif %],
+[% endfor %]
+}
+
+impl [[ estructura ]]Input {
+    /// Limpia y valida. Las reglas propias del negocio van aquí: valen para todas las entradas.
+    pub fn validated([% if hay.texto %]mut [% endif %]self, [% if hay.texto or hay.opciones %]mut [% endif %]errors: FieldErrors) -> Result<Self, AppError> {
+[% for c in campos %]
+[% if c.max %]
+        errors.[% if c.opcional %]optional_[% endif %]text("[[ c.nombre ]]", &mut self.[[ c.nombre ]], [[ c.max ]]);
+[% elif c.opciones and c.opcional %]
+        if let Some(value) = &self.[[ c.nombre ]] {
+            errors.one_of("[[ c.nombre ]]", value, [[ c.nombre|upper ]]);
+        }
+[% elif c.opciones %]
+        errors.one_of("[[ c.nombre ]]", &self.[[ c.nombre ]], [[ c.nombre|upper ]]);
+[% endif %]
+[% endfor %]
+        if errors.is_empty() {
+            Ok(self)
+        } else {
+            Err(AppError::Invalid(errors))
+        }
+    }
+}
