@@ -82,3 +82,17 @@ impl [[ estructura ]]Input {
         }
     }
 }
+[% if hay.filtro %]
+
+/// Filtros de la lista: lo que queda vacío no filtra.
+#[derive(Debug, Default)]
+pub struct [[ estructura ]]Filter {
+[% if titulo %]
+    /// Texto contenido en `[[ titulo ]]`.
+    pub q: String,
+[% endif %]
+[% for c in filtros %]
+    pub [[ c.nombre ]]: Option<[[ c.rust ]]>,
+[% endfor %]
+}
+[% endif %]

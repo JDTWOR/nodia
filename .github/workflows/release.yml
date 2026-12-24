@@ -1,0 +1,50 @@
+name: Publicar binarios
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  binario:
+    name: ${{ matrix.destino }}
+    runs-on: ${{ matrix.equipo }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          # musl: un binario estático que corre en cualquier distribución.
+          - { destino: x86_64-unknown-linux-musl, equipo: ubuntu-24.04 }
+          - { destino: aarch64-unknown-linux-musl, equipo: ubuntu-24.04-arm }
+          - { destino: aarch64-apple-darwin, equipo: macos-15 }
+          - { destino: x86_64-apple-darwin, equipo: macos-15 }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: La etiqueta coincide con la versión
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: rustup toolchain install && rustup target add ${{ matrix.destino }}
+      - run: cargo build --locked --release --target ${{ matrix.destino }}
+      - name: Empaquetar
+        run: |
+          archivo=nodia-${{ matrix.destino }}.tar.gz
+          tar -czf "$archivo" -C target/${{ matrix.destino }}/release nodia -C "$PWD" LICENSE
+          shasum -a 256 "$archivo" > "$archivo.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.destino }}
+          path: nodia-*.tar.gz*
+
+  publicar:
+    needs: binario
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" nodia-* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

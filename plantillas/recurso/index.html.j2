@@ -5,12 +5,29 @@
   <h1>[[ etiqueta_plural ]]</h1>
   <a class="button" href="/[[ ruta ]]/new">Agregar</a>
 </div>
+[% if hay.filtro %]
+<form class="filters" action="/[[ ruta ]]" role="search" hx-get="/[[ ruta ]]/rows" hx-target="next tbody" hx-trigger="input delay:300ms, submit" hx-sync="this:replace">
 [% if titulo %]
-<form action="/[[ ruta ]]" role="search">
   <label>Buscar
-    <input type="search" name="q" value="{{ page.search }}" autocomplete="off"
-      hx-get="/[[ ruta ]]/rows" hx-target="#rows" hx-trigger="input changed delay:300ms" hx-sync="this:replace">
+    <input type="search" name="q" value="{{ params.q }}" autocomplete="off">
   </label>
+[% endif %]
+[% for c in filtros %]
+  <label>[[ c.etiqueta ]]
+    <select name="[[ c.nombre ]]">
+      <option value="">Todos</option>
+[% if c.destino %]
+      {% for (value, label) in [[ c.destino.modulo ]] %}
+      <option value="{{ value }}"{% if params.[[ c.nombre ]] == value.to_string() %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+[% else %]
+[% for o in c.opciones or [{"valor": "true", "etiqueta": "Sí"}, {"valor": "false", "etiqueta": "No"}] %]
+      <option value="[[ o.valor ]]"{% if params.[[ c.nombre ]] == "[[ o.valor ]]" %} selected{% endif %}>[[ o.etiqueta ]]</option>
+[% endfor %]
+[% endif %]
+    </select>
+  </label>
+[% endfor %]
 </form>
 [% endif %]
 <div class="table">
@@ -24,7 +41,7 @@
         <th scope="col"><span class="visually-hidden">Acciones</span></th>
       </tr>
     </thead>
-    <tbody id="rows">
+    <tbody>
       {% include "[[ modulo ]]/rows.html" %}
     </tbody>
   </table>

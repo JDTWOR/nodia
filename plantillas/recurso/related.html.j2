@@ -1,0 +1,8 @@
+<section>
+  <div class="heading">
+    <h2><a href="/[[ ruta ]]?[[ campo ]]={{ row.id }}">[[ encabezado ]]</a></h2>
+    <a class="button" href="/[[ ruta ]]/new?[[ campo ]]={{ row.id }}">Agregar</a>
+  </div>
+  {# Trae la lista ya filtrada. `disinherit`: sus botones no deben heredar `hx-select`. #}
+  <div hx-get="/[[ ruta ]]?[[ campo ]]={{ row.id }}" hx-select=".table" hx-trigger="load" hx-disinherit="*">Cargando…</div>
+</section>

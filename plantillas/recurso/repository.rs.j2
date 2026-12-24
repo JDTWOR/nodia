@@ -8,14 +8,14 @@ use std::collections::HashMap;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::model::{[[ estructura ]], [[ estructura ]]Input};
+use super::model::{[[ estructura ]], [[ estructura ]]Input[% if hay.filtro %], [[ estructura ]]Filter[% endif %]};
 use crate::platform::error::AppError;
 
 /// Paginación por cursor: `before` es el id del último registro ya mostrado.
 pub(super) async fn list(
     db: &PgPool[[ dueno ]],
-[% if titulo %]
-    search: &str,
+[% if hay.filtro %]
+    filter: &[[ estructura ]]Filter,
 [% endif %]
     before: Option<Uuid>,
     limit: i64,
@@ -28,8 +28,12 @@ pub(super) async fn list(
            AND user_id = $3
 [% endif %]
 [% if titulo %]
-           AND strpos(lower([[ titulo ]]), lower($[[ 4 if propio else 3 ]])) > 0
+           AND strpos(lower([[ titulo ]]), lower($[[ primero + 1 ]])) > 0
 [% endif %]
+[% for c in filtros %]
+[% set n = primero + loop.index + (1 if titulo else 0) %]
+           AND ($[[ n ]]::[[ c.sql|lower ]] IS NULL OR [[ c.nombre ]] = $[[ n ]])
+[% endfor %]
          ORDER BY id DESC
          LIMIT $2",
     )
@@ -39,8 +43,11 @@ pub(super) async fn list(
     .bind(user_id)
 [% endif %]
 [% if titulo %]
-    .bind(search)
+    .bind(&filter.q)
 [% endif %]
+[% for c in filtros %]
+    .bind([% if c.rust == "String" %]&[% endif %]filter.[[ c.nombre ]])
+[% endfor %]
     .fetch_all(db)
     .await
 }

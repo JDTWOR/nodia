@@ -12,7 +12,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
 use super::{
-    model::{[[ estructura ]], [[ estructura ]]Input},
+    model::{[[ estructura ]], [[ estructura ]]Input[% if hay.filtro %], [[ estructura ]]Filter[% endif %]},
     repository,
 };
 use crate::platform::{
@@ -37,6 +37,9 @@ struct ListParams {
     #[serde(default)]
     q: String,
 [% endif %]
+[% for c in filtros %]
+    [[ c.nombre ]]: Option<[[ c.rust ]]>,
+[% endfor %]
     /// Valor de `next` de la página anterior.
     before: Option<Uuid>,
     /// Entre 1 y 100; por defecto 20.
@@ -58,8 +61,18 @@ async fn list(
     Query(params): Query<ListParams>,
 ) -> Result<Json<[[ estructura ]]Page>, AppError> {
     let limit = params.limit.unwrap_or(20).clamp(1, 100);
+[% if hay.filtro %]
+    let filter = [[ estructura ]]Filter {
+[% if titulo %]
+        q: params.q.trim().to_owned(),
+[% endif %]
+[% for c in filtros %]
+        [[ c.nombre ]]: params.[[ c.nombre ]],
+[% endfor %]
+    };
+[% endif %]
     // Se pide uno de más para saber si hay otra página sin hacer COUNT.
-    let mut items = repository::list(&state.db[[ dueno ]][% if titulo %], params.q.trim()[% endif %], params.before, limit + 1).await?;
+    let mut items = repository::list(&state.db[[ dueno ]][% if hay.filtro %], &filter[% endif %], params.before, limit + 1).await?;
     let has_more = items.len() > limit as usize;
     items.truncate(limit as usize);
     let next = items.last().filter(|_| has_more).map(|item| item.id);

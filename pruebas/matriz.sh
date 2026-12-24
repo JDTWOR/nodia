@@ -36,6 +36,7 @@ preparar_y_probar() {
   "$nodia" recurso OrdenCompra cliente:ref:clientes producto:ref:productos:opcional \
     regalo:ref:productos:opcional "estado:opciones:abierta,En proceso" total:dinero entrega:fecha piezas:entero:opcional
   "$nodia" recurso Marca visible:bool
+  "$nodia" recurso Medida valor:entero
   cargo fmt --all -- --check
   cargo clippy --locked --all-targets -- -D warnings
   cargo test --locked --no-run

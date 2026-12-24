@@ -58,6 +58,13 @@ pub struct Opcion {
     pub etiqueta: String,
 }
 
+impl Campo {
+    /// Tiene pocos valores posibles: se elige en un desplegable sobre la lista.
+    pub fn filtrable(&self) -> bool {
+        matches!(self.tipo, Tipo::Opciones | Tipo::Bool | Tipo::Ref)
+    }
+}
+
 pub fn leer(definicion: &str, recursos: &[Recurso]) -> Result<Campo> {
     let mut partes = definicion.split(':');
     let original = partes.next().unwrap_or_default();

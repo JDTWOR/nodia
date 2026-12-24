@@ -30,6 +30,9 @@ lettre = { version = "0.11", default-features = false, features = ["builder", "h
 redis = { version = "1", default-features = false, features = ["connection-manager", "script", "tokio-comp"] }
 # nodia:fin
 serde = { version = "1", features = ["derive"] }
+# nodia:si web
+serde_urlencoded = "0.7"
+# nodia:fin
 # nodia:si web o cuentas
 sha2 = "0.11"
 # nodia:fin

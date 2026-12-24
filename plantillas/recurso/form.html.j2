@@ -39,7 +39,7 @@
 [% endfor %]
   <div class="form-actions">
     <button>Guardar</button>
-    <a href="/[[ ruta ]]">Cancelar</a>
+    <a href="/[[ ruta ]]{% if let Some(id) = id %}/{{ id }}{% endif %}">Cancelar</a>
   </div>
 </form>
 {% endblock %}

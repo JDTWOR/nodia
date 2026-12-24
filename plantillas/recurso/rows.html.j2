@@ -1,14 +1,26 @@
 {% for row in page.rows %}
 <tr>
-  {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
+[% for c in campos if c.tipo != "parrafo" %]
+[% if c.destino %]
+  <td>{% if let Some((id, name)) = row.[[ c.nombre ]] %}<a href="/[[ c.destino.modulo|replace("_", "-") ]]/{{ id }}">{{ name }}</a>{% endif %}</td>
+[% elif c.nombre == titulo %]
+  <td><a href="/[[ ruta ]]/{{ row.id }}">{{ row.[[ c.nombre ]] }}</a></td>
+[% else %]
+  <td>{{ row.[[ c.nombre ]] }}</td>
+[% endif %]
+[% endfor %]
+  <td>{{ row.created_at }}</td>
   <td class="actions">
+[% if not titulo %]
+    <a href="/[[ ruta ]]/{{ row.id }}">Ver</a>
+[% endif %]
     <a href="/[[ ruta ]]/{{ row.id }}/edit">Editar</a>
     <button class="quiet" hx-delete="/[[ ruta ]]/{{ row.id }}" hx-target="closest tr" hx-swap="outerHTML" hx-confirm="¿Eliminar este registro?">Eliminar</button>
   </td>
 </tr>
 {% else %}
-<tr><td class="muted" colspan="100">{% if page.search.is_empty() %}Todavía no hay registros.{% else %}Nada coincide con la búsqueda.{% endif %}</td></tr>
+<tr><td class="muted" colspan="100">{% if page.query.is_empty() %}Todavía no hay registros.{% else %}Ningún registro coincide.{% endif %}</td></tr>
 {% endfor %}
 {% if let Some(next) = page.next %}
-<tr><td colspan="100"><button class="quiet" hx-get="/[[ ruta ]]/rows?before={{ next }}&amp;q={{ page.search|urlencode }}" hx-target="closest tr" hx-swap="outerHTML">Ver más</button></td></tr>
+<tr><td colspan="100"><button class="quiet" hx-get="/[[ ruta ]]/rows?before={{ next }}&amp;{{ page.query }}" hx-target="closest tr" hx-swap="outerHTML">Ver más</button></td></tr>
 {% endif %}

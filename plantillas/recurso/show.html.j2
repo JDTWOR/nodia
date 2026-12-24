@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+[% set encabezado = "{{ row." ~ titulo ~ " }}" if titulo else etiqueta %]
+{% block title %}[[ encabezado ]]{% endblock %}
+{% block content %}
+<p><a href="/[[ ruta ]]">[[ etiqueta_plural ]]</a></p>
+<div class="heading">
+  <h1>[[ encabezado ]]</h1>
+  <a class="button" href="/[[ ruta ]]/{{ row.id }}/edit">Editar</a>
+</div>
+<dl>
+[% for c in campos if c.nombre != titulo %]
+  <dt>[[ c.etiqueta ]]</dt>
+[% if c.destino %]
+  <dd>{% if let Some((id, name)) = row.[[ c.nombre ]] %}<a href="/[[ c.destino.modulo|replace("_", "-") ]]/{{ id }}">{{ name }}</a>{% endif %}</dd>
+[% else %]
+  <dd>{{ row.[[ c.nombre ]] }}</dd>
+[% endif %]
+[% endfor %]
+  <dt>Creado</dt>
+  <dd>{{ row.created_at }}</dd>
+</dl>
+{# nodia:relacionados #}
+{% endblock %}

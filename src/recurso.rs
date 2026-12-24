@@ -58,6 +58,12 @@ const ARCHIVOS: &[(&str, &str, &str, &str)] = &[
         "web",
     ),
     (
+        "show.html",
+        include_str!("../plantillas/recurso/show.html.j2"),
+        "templates/{m}/show.html",
+        "web",
+    ),
+    (
         "form.html",
         include_str!("../plantillas/recurso/form.html.j2"),
         "templates/{m}/form.html",
@@ -70,6 +76,8 @@ const ARCHIVOS: &[(&str, &str, &str, &str)] = &[
         "",
     ),
 ];
+/// Sección que se añade al detalle del recurso al que apunta una referencia.
+const RELACIONADO: &str = include_str!("../plantillas/recurso/related.html.j2");
 const MIGRACION: &str = include_str!("../plantillas/recurso/migration.sql.j2");
 
 pub struct Opciones<'a> {
@@ -138,8 +146,10 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
             destinos.push(destino);
         }
     }
+    let filtros: Vec<&Campo> = campos.iter().filter(|campo| campo.filtrable()).collect();
     let alguno = |prueba: fn(&Campo) -> bool| campos.iter().any(prueba);
     let hay = context! {
+        filtro => titulo.is_some() || !filtros.is_empty(),
         texto => alguno(|c| c.max > 0),
         opciones => alguno(|c| c.tipo == Tipo::Opciones),
         fecha => alguno(|c| c.tipo == Tipo::Fecha),
@@ -166,11 +176,13 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
         valores => (0..campos.len()).map(|n| format!("${}", n + primero)).collect::<Vec<_>>().join(", "),
         campos => Serde(&campos),
         destinos => Serde(&destinos),
+        filtros => Serde(&filtros),
         hay,
     };
 
     let entorno = entorno()?;
     let mut plan = Plan::default();
+    let mut avisos = Vec::new();
     for (nombre, plantilla, destino, solo) in ARCHIVOS {
         if (*solo == "web" && !manifiesto.web()) || (*solo == "api" && !manifiesto.api()) {
             continue;
@@ -203,6 +215,38 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
             modulo.replace('_', "-")
         );
         plan.insertar(raiz, "templates/nav.html", "{# nodia:nav #}", &enlace)?;
+        for campo in &campos {
+            let Some(destino) = &campo.destino else {
+                continue;
+            };
+            let repetido = campos
+                .iter()
+                .filter(|otro| otro.destino.as_ref() == Some(destino))
+                .count()
+                > 1;
+            let seccion = entorno.render_str(
+                RELACIONADO,
+                context! {
+                    ruta => modulo.replace('_', "-"),
+                    campo => &campo.nombre,
+                    encabezado => if repetido {
+                        format!("{etiqueta_plural} ({})", campo.etiqueta.to_lowercase())
+                    } else {
+                        etiqueta_plural.clone()
+                    },
+                },
+            )?;
+            // El detalle se puede haber rediseñado o borrado: no es motivo para fallar.
+            let detalle = format!("templates/{}/show.html", destino.modulo);
+            if plan
+                .insertar(raiz, &detalle, "{# nodia:relacionados #}", &seccion)
+                .is_err()
+            {
+                avisos.push(format!(
+                    "{detalle} no tiene la marca «{{# nodia:relacionados #}}»: ahí no se listan {modulo}."
+                ));
+            }
+        }
     }
     if manifiesto.api() {
         plan.insertar(
@@ -232,6 +276,9 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
     formatear(raiz);
     print!("{}", plan.resumen());
     println!("\nRecurso «{modulo}» listo. La migración se aplica al arrancar con «make dev».");
+    for aviso in avisos {
+        println!("\nOjo: {aviso}");
+    }
     if opciones.compartido && manifiesto.registro_abierto() {
         println!(
             "\nOjo: el registro está abierto, así que cualquiera que cree una cuenta verá y editará estos datos."
