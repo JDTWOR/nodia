@@ -155,12 +155,12 @@ pub fn identificador(texto: &str) -> Result<String> {
                 .all(|letra| letra.is_ascii_lowercase() || letra.is_ascii_digit() || letra == '_')
             && !salida.ends_with('_')
             && !salida.contains("__"),
-        "«{texto}» no sirve como nombre: usa letras, números y guiones bajos"
+        "'{texto}' is not a valid name: use letters, numbers and underscores"
     );
     // PostgreSQL corta a 63 caracteres, y los nombres de constraints suman tabla y campo.
     ensure!(
         salida.len() <= 25,
-        "«{texto}» es demasiado largo (máximo 25)"
+        "'{texto}' is too long (25 characters at most)"
     );
     Ok(salida)
 }
@@ -168,7 +168,7 @@ pub fn identificador(texto: &str) -> Result<String> {
 pub fn permitido(nombre: &str) -> Result<()> {
     ensure!(
         !RESERVADAS.contains(&nombre),
-        "«{nombre}» está reservado; usa otro nombre"
+        "'{nombre}' is reserved; use another name"
     );
     Ok(())
 }

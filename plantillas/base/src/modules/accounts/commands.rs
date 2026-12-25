@@ -5,20 +5,20 @@ use anyhow::{Result, anyhow, bail};
 use super::{service, token};
 use crate::platform::{config::Config, error::AppError, state::AppState};
 
-const USAGE: &str = "uso:
-  api                        arranca el servidor
-  api crear-cuenta <correo>  crea una cuenta y muestra su contraseña temporal
-  api nueva-clave <correo>   cambia la contraseña y cierra las sesiones de la cuenta";
+const USAGE: &str = "usage:
+  api                         start the server
+  api create-account <email>  create an account and show its temporary password
+  api reset-password <email>  set a new temporary password and close the account's sessions";
 
 pub async fn run_command(args: &[String]) -> Result<()> {
     let [command, email] = args else {
         bail!(USAGE);
     };
-    if !["crear-cuenta", "nueva-clave"].contains(&command.as_str()) {
+    if !["create-account", "reset-password"].contains(&command.as_str()) {
         bail!(USAGE);
     }
     let state = AppState::connect(Config::from_env()?).await?;
-    let result = if command == "crear-cuenta" {
+    let result = if command == "create-account" {
         create_account(&state, email).await
     } else {
         replace_password(&state, email).await
@@ -28,7 +28,7 @@ pub async fn run_command(args: &[String]) -> Result<()> {
         AppError::Internal(error) => error,
         other => anyhow!("{other:?}"),
     })?;
-    println!("Contraseña temporal para {email}: {password}\nCámbiala al entrar.");
+    println!("Temporary password for {email}: {password}\nChange it after signing in.");
     Ok(())
 }
 

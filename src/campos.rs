@@ -1,4 +1,4 @@
-//! Lenguaje de campos: `nombre:tipo[:argumento][:opcional][:unico]`.
+//! Lenguaje de campos: `nombre:tipo[:argumento][:optional][:unique]`.
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
@@ -9,19 +9,19 @@ use crate::{
 };
 
 pub const AYUDA: &str = "\
-Campos: nombre:tipo[:opcional][:unico]
+Fields: name:type[:optional][:unique]
 
-  texto                    hasta 200 caracteres
-  parrafo                  texto largo, hasta 5000
-  entero                   número entero
-  dinero                   se guarda en centavos
-  bool                     sí o no
-  fecha                    día, sin hora
-  opciones:a,b,c           una de la lista
-  ref:clientes             pertenece a otro recurso ya creado
+  text                up to 200 characters
+  longtext            up to 5000 characters
+  integer             whole number
+  money               stored in cents
+  bool                yes or no
+  date                day, without time
+  choice:a,b,c        one of the list
+  ref:clientes        belongs to another resource, already created
 
-Ejemplo:
-  nodia recurso Pedido cliente:ref:clientes total:dinero estado:opciones:abierto,pagado nota:parrafo:opcional";
+Example:
+  nodia add Pedido cliente:ref:clientes total:money estado:choice:abierto,pagado nota:longtext:optional";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -72,17 +72,17 @@ pub fn leer(definicion: &str, recursos: &[Recurso]) -> Result<Campo> {
     permitido(&nombre)?;
     let tipo = partes
         .next()
-        .with_context(|| format!("falta el tipo en «{definicion}».\n\n{AYUDA}"))?;
+        .with_context(|| format!("missing type in '{definicion}'.\n\n{AYUDA}"))?;
     let (tipo, rust, sql, max) = match tipo {
-        "texto" => (Tipo::Texto, "String", "TEXT", 200),
-        "parrafo" | "párrafo" => (Tipo::Parrafo, "String", "TEXT", 5000),
-        "entero" => (Tipo::Entero, "i64", "BIGINT", 0),
-        "dinero" => (Tipo::Dinero, "i64", "BIGINT", 0),
+        "text" => (Tipo::Texto, "String", "TEXT", 200),
+        "longtext" => (Tipo::Parrafo, "String", "TEXT", 5000),
+        "integer" => (Tipo::Entero, "i64", "BIGINT", 0),
+        "money" => (Tipo::Dinero, "i64", "BIGINT", 0),
         "bool" => (Tipo::Bool, "bool", "BOOLEAN", 0),
-        "fecha" => (Tipo::Fecha, "Date", "DATE", 0),
-        "opciones" => (Tipo::Opciones, "String", "TEXT", 0),
+        "date" => (Tipo::Fecha, "Date", "DATE", 0),
+        "choice" => (Tipo::Opciones, "String", "TEXT", 0),
         "ref" => (Tipo::Ref, "Uuid", "UUID", 0),
-        otro => bail!("no conozco el tipo «{otro}».\n\n{AYUDA}"),
+        otro => bail!("unknown type '{otro}'.\n\n{AYUDA}"),
     };
 
     let mut opciones = Vec::new();
@@ -91,10 +91,10 @@ pub fn leer(definicion: &str, recursos: &[Recurso]) -> Result<Campo> {
         let lista = partes.next().unwrap_or_default();
         for texto in lista.split(',') {
             let valor = identificador(texto)
-                .with_context(|| format!("revisa las opciones de «{definicion}»"))?;
+                .with_context(|| format!("check the choices in '{definicion}'"))?;
             ensure!(
                 opciones.iter().all(|opcion: &Opcion| opcion.valor != valor),
-                "la opción «{valor}» está repetida"
+                "choice '{valor}' is repeated"
             );
             opciones.push(Opcion {
                 valor,
@@ -104,11 +104,16 @@ pub fn leer(definicion: &str, recursos: &[Recurso]) -> Result<Campo> {
     }
     if tipo == Tipo::Ref {
         let modulo = identificador(partes.next().unwrap_or_default())
-            .with_context(|| format!("indica a qué apunta «{definicion}», p. ej. ref:clientes"))?;
+            .with_context(|| format!("'{definicion}' needs a resource, e.g. ref:clientes"))?;
         let recurso = recursos.iter().find(|recurso| recurso.modulo == modulo);
         destino = Some(recurso.cloned().with_context(|| {
             let creados: Vec<_> = recursos.iter().map(|r| r.modulo.as_str()).collect();
-            format!("no existe el recurso «{modulo}». Creados: {creados:?}")
+            let creados = if creados.is_empty() {
+                "Create it first with `nodia add`".to_owned()
+            } else {
+                format!("Available: {}", creados.join(", "))
+            };
+            format!("resource '{modulo}' does not exist. {creados}")
         })?);
         nombre.push_str("_id");
     }
@@ -116,18 +121,18 @@ pub fn leer(definicion: &str, recursos: &[Recurso]) -> Result<Campo> {
     let (mut opcional, mut unico) = (false, false);
     for marca in partes {
         match marca {
-            "opcional" => opcional = true,
-            "unico" | "único" => unico = true,
-            otra => bail!("no entiendo «{otra}» en «{definicion}».\n\n{AYUDA}"),
+            "optional" => opcional = true,
+            "unique" => unico = true,
+            otra => bail!("unexpected '{otra}' in '{definicion}'.\n\n{AYUDA}"),
         }
     }
     ensure!(
         !(opcional && tipo == Tipo::Bool),
-        "«{nombre}» es bool: ya tiene un valor por defecto, no puede ser opcional"
+        "'{nombre}' is a bool: it always has a value, so it cannot be optional"
     );
     ensure!(
         !unico || matches!(tipo, Tipo::Texto | Tipo::Entero),
-        "solo los campos texto y entero pueden ser únicos («{nombre}»)"
+        "only text and integer fields can be unique ('{nombre}')"
     );
     Ok(Campo {
         nombre,
@@ -154,13 +159,13 @@ mod tests {
             propio: true,
         };
         let recursos = [clientes];
-        let campo = leer("teléfono:texto:opcional:unico", &recursos).unwrap();
+        let campo = leer("teléfono:text:optional:unique", &recursos).unwrap();
         assert_eq!(
             (campo.nombre.as_str(), campo.etiqueta.as_str()),
             ("telefono", "Teléfono")
         );
         assert!(campo.opcional && campo.unico);
-        let campo = leer("estado:opciones:En proceso,pagado", &recursos).unwrap();
+        let campo = leer("estado:choice:En proceso,pagado", &recursos).unwrap();
         assert_eq!(campo.opciones[0].valor, "en_proceso");
         assert_eq!(
             leer("cliente:ref:clientes", &recursos).unwrap().nombre,
@@ -169,13 +174,14 @@ mod tests {
         for malo in [
             "nombre",
             "nombre:nada",
-            "id:texto",
-            "x:opciones",
-            "x:opciones:a,a",
+            "id:text",
+            "x:choice",
+            "x:choice:a,a",
             "x:ref:otros",
-            "x:bool:opcional",
-            "x:fecha:unico",
-            "x:texto:raro",
+            "x:bool:optional",
+            "x:date:unique",
+            "x:text:raro",
+            "x:texto",
         ] {
             assert!(leer(malo, &recursos).is_err(), "{malo}");
         }

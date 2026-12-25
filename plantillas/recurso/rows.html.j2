@@ -2,7 +2,7 @@
 <tr>
 [% for c in campos if c.tipo != "parrafo" %]
 [% if c.destino %]
-  <td>{% if let Some((id, name)) = row.[[ c.nombre ]] %}<a href="/[[ c.destino.modulo|replace("_", "-") ]]/{{ id }}">{{ name }}</a>{% endif %}</td>
+  <td>{% if let Some((id, name)) = row.[[ c.nombre ]] %}<a href="/[[ c.destino.module|replace("_", "-") ]]/{{ id }}">{{ name }}</a>{% endif %}</td>
 [% elif c.nombre == titulo %]
   <td><a href="/[[ ruta ]]/{{ row.id }}">{{ row.[[ c.nombre ]] }}</a></td>
 [% else %]

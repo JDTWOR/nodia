@@ -11,7 +11,7 @@
 [% for c in campos if c.nombre != titulo %]
   <dt>[[ c.etiqueta ]]</dt>
 [% if c.destino %]
-  <dd>{% if let Some((id, name)) = row.[[ c.nombre ]] %}<a href="/[[ c.destino.modulo|replace("_", "-") ]]/{{ id }}">{{ name }}</a>{% endif %}</dd>
+  <dd>{% if let Some((id, name)) = row.[[ c.nombre ]] %}<a href="/[[ c.destino.module|replace("_", "-") ]]/{{ id }}">{{ name }}</a>{% endif %}</dd>
 [% else %]
   <dd>{{ row.[[ c.nombre ]] }}</dd>
 [% endif %]

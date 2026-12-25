@@ -16,8 +16,8 @@ limpiar() {
 trap limpiar EXIT
 
 cargo build --quiet --manifest-path "$raiz/Cargo.toml"
-"${CARGO_TARGET_DIR:-$raiz/target}/debug/nodia" nuevo "$nombre" --en "$trabajo" \
-  --tipo completo --cuentas usuarios --registro cerrado
+"${CARGO_TARGET_DIR:-$raiz/target}/debug/nodia" new "$nombre" --path "$trabajo" \
+  --type full --accounts users --signup closed
 cd "$proyecto"
 make up & servicios=$!
 make image
@@ -29,7 +29,7 @@ puerto=$(sed -n 's/^PORT=//p' .env)
 url=http://127.0.0.1:$puerto
 curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null "$url/health/ready"
 
-clave=$(docker exec "$nombre" api crear-cuenta ana@example.com | sed -n 's/^Contraseña temporal.*: //p')
+clave=$(docker exec "$nombre" api create-account ana@example.com | sed -n 's/^Temporary password.*: //p')
 estado=$(curl -sS -o /dev/null -w '%{http_code}' -H 'content-type: application/json' \
   --data "{\"email\":\"ana@example.com\",\"password\":\"$clave\"}" "$url/api/v1/auth/login")
 [[ $estado == 200 ]] || { echo "no deja entrar: $estado"; docker logs "$nombre"; exit 1; }

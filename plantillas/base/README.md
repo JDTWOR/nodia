@@ -12,7 +12,7 @@ make test    # pruebas contra servicios reales
 make check   # formato, clippy y pruebas
 ```
 
-La dirección local es `http://127.0.0.1` con el `PORT` de `.env`. Las migraciones se aplican al arrancar.
+`make dev` muestra la dirección local; el puerto se cambia en `.env`. Las migraciones se aplican al arrancar.
 <!-- nodia:si api -->
 
 La API cuelga de `/api/v1` y su contrato está en `/api/openapi.json`.
@@ -29,9 +29,9 @@ Además del registro, un comando crea cuentas y muestra su contraseña temporal:
 <!-- nodia:fin -->
 
 ```sh
-make cuenta correo=ana@example.com    # en desarrollo
-api crear-cuenta ana@example.com      # en producción, dentro del contenedor
-api nueva-clave ana@example.com       # si alguien perdió el acceso
+make account email=ana@example.com    # en desarrollo
+api create-account ana@example.com    # en producción, dentro del contenedor
+api reset-password ana@example.com    # si alguien perdió el acceso
 ```
 
 En desarrollo, los correos no salen: se leen en `http://127.0.0.1` con el `MAIL_PORT` de `.env`.
@@ -43,7 +43,7 @@ El enlace de recuperación apunta a `APP_URL/reset?token=…`: esa página la po
 ## Añadir un recurso
 
 ```sh
-nodia recurso Producto nombre:texto precio:dinero activo:bool
+nodia add Producto nombre:text precio:money activo:bool
 ```
 
 ## Producción

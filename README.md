@@ -4,14 +4,13 @@ Generador de proyectos web en Rust: Axum, SQLx, PostgreSQL, Redis, Askama y HTMX
 
 ## Instalar
 
-En Linux x86_64, sin compilar:
+En Linux y macOS, sin compilar:
 
 ```sh
-mkdir -p ~/.local/bin
-curl -fsSL https://github.com/JDTWOR/nodia/releases/latest/download/nodia-x86_64-unknown-linux-musl.tar.gz | tar -xz -C ~/.local/bin nodia
+curl -fsSL https://raw.githubusercontent.com/JDTWOR/nodia/main/install.sh | sh
 ```
 
-En [Releases](https://github.com/JDTWOR/nodia/releases) hay también binarios para Linux ARM y macOS, con sus sumas SHA-256. O compílalo:
+[`install.sh`](install.sh) descarga el binario de tu sistema, comprueba su SHA-256 y lo deja en `~/.local/bin` (se cambia con `NODIA_DIR`). Repítelo para actualizar. O compílalo:
 
 ```sh
 cargo install --git https://github.com/JDTWOR/nodia
@@ -22,23 +21,29 @@ Los proyectos que crea necesitan Rust, Docker y `make`.
 ## Uso
 
 ```sh
-nodia nuevo mi-tienda --tipo completo --cuentas usuarios --registro cerrado
+nodia new mi-tienda --type full --accounts users --signup closed
 cd mi-tienda
-nodia recurso Cliente nombre:texto teléfono:texto:opcional
-nodia recurso Pedido cliente:ref:clientes total:dinero estado:opciones:abierto,pagado
-make cuenta correo=tu@correo.com
+nodia add Cliente nombre:text teléfono:text:optional
+nodia add Pedido cliente:ref:clientes total:money estado:choice:abierto,pagado
+make account email=tu@correo.com
 make dev
 ```
 
+`nodia new` sin opciones las pregunta. El CLI está en inglés; las pantallas que genera, en español.
+
 | Opción | Valores |
 | --- | --- |
-| `--tipo` | `api` (JSON y OpenAPI), `web` (páginas HTMX), `completo` (ambos) |
-| `--cuentas` | `no`, `usuarios` (sesiones en Redis; cada fila tiene dueño) |
-| `--registro` | `abierto` (cualquiera crea su cuenta), `cerrado` (se crean con un comando) |
+| `--type` | `api` (JSON y OpenAPI), `web` (páginas HTMX), `full` (ambos) |
+| `--accounts` | `none`, `users` (sesiones en Redis; cada fila tiene dueño) |
+| `--signup` | `open` (cualquiera crea su cuenta), `closed` (se crean con un comando) |
 
-Cada recurso crea su tabla, consultas, pantallas, API y pruebas. La lista trae búsqueda y filtros por opciones, bool y referencias. El detalle de un registro muestra los que apuntan a él: en un cliente, sus pedidos. `nodia recurso --help` explica los tipos de campo. `--compartido` hace que lo vean todas las cuentas: úsalo con el registro cerrado. `--simular` muestra los cambios sin escribirlos.
+Cada recurso crea su tabla, consultas, pantallas, API y pruebas. La lista trae búsqueda y filtros por opciones, bool y referencias. El detalle de un registro muestra los que apuntan a él: en un cliente, sus pedidos. `nodia add --help` explica los tipos de campo. `--shared` hace que lo vean todas las cuentas: úsalo con el registro cerrado. `--dry-run` muestra los cambios sin escribirlos. El plural se forma en español; para nombres en inglés, indícalo con `--plural`.
 
 Con cuentas, cada persona puede cambiar su contraseña y recuperarla por correo si defines `SMTP_URL`. En desarrollo, los correos llegan a Mailpit.
+
+### Si vienes de la 0.3
+
+El CLI pasó al inglés: `nuevo` es `new`, `recurso` es `add`, y cambian las opciones y los tipos de campo. Los proyectos creados antes siguen funcionando con `nodia add` y conservan sus propios comandos (`make cuenta correo=…`).
 
 ## Cómo funciona
 

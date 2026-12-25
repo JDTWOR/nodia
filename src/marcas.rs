@@ -16,14 +16,14 @@ pub fn aplicar(texto: &str, proyecto: &Manifiesto) -> Result<String> {
         let marca = comentario(linea);
         if let Some(condicion) = marca.and_then(|marca| marca.strip_prefix("nodia:si ")) {
             let cumple = evaluar(condicion, proyecto)
-                .with_context(|| format!("marca en la línea {}", numero + 1))?;
+                .with_context(|| format!("marker on line {}", numero + 1))?;
             pila.push(cumple);
             continue;
         }
         if marca == Some("nodia:fin") {
             ensure!(
                 pila.pop().is_some(),
-                "nodia:fin sobra en la línea {}",
+                "unexpected nodia:fin on line {}",
                 numero + 1
             );
             continue;
@@ -43,7 +43,7 @@ pub fn aplicar(texto: &str, proyecto: &Manifiesto) -> Result<String> {
         salida.push_str(&linea.replacen("//~ ", "", 1));
         salida.push('\n');
     }
-    ensure!(pila.is_empty(), "falta un nodia:fin");
+    ensure!(pila.is_empty(), "missing nodia:fin");
     Ok(salida)
 }
 
@@ -74,7 +74,7 @@ pub fn evaluar(condicion: &str, proyecto: &Manifiesto) -> Result<bool> {
                 "api" => proyecto.api(),
                 "cuentas" => proyecto.con_cuentas(),
                 "registro" => proyecto.registro_abierto(),
-                otro => bail!("condición desconocida: «{otro}»"),
+                otro => bail!("unknown condition: '{otro}'"),
             };
             todas &= valor == esperado;
         }

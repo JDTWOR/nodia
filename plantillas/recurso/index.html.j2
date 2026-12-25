@@ -17,7 +17,7 @@
     <select name="[[ c.nombre ]]">
       <option value="">Todos</option>
 [% if c.destino %]
-      {% for (value, label) in [[ c.destino.modulo ]] %}
+      {% for (value, label) in [[ c.destino.module ]] %}
       <option value="{{ value }}"{% if params.[[ c.nombre ]] == value.to_string() %} selected{% endif %}>{{ label }}</option>
       {% endfor %}
 [% else %]

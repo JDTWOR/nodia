@@ -19,15 +19,15 @@ CREATE TABLE [[ modulo ]] (
 [%- endfor %]
 [%- for c in campos if c.destino %],
     CONSTRAINT [[ modulo ]]_[[ c.nombre ]]_fkey
-[%- if c.destino.propio %]
- FOREIGN KEY (user_id, [[ c.nombre ]]) REFERENCES [[ c.destino.modulo ]] (user_id, id)
+[%- if c.destino.owned %]
+ FOREIGN KEY (user_id, [[ c.nombre ]]) REFERENCES [[ c.destino.module ]] (user_id, id)
 [%- else %]
- FOREIGN KEY ([[ c.nombre ]]) REFERENCES [[ c.destino.modulo ]] (id)
+ FOREIGN KEY ([[ c.nombre ]]) REFERENCES [[ c.destino.module ]] (id)
 [%- endif %]
 [%- endfor %]
 
 );
 [% for c in campos if c.destino %]
 
-CREATE INDEX [[ modulo ]]_[[ c.nombre ]]_idx ON [[ modulo ]] ([% if c.destino.propio %]user_id, [% endif %][[ c.nombre ]]);
+CREATE INDEX [[ modulo ]]_[[ c.nombre ]]_idx ON [[ modulo ]] ([% if c.destino.owned %]user_id, [% endif %][[ c.nombre ]]);
 [% endfor %]

@@ -27,10 +27,11 @@ impl Plan {
             .position(|(otra, _)| otra == Path::new(ruta));
         let actual = match indice {
             Some(indice) => self.cambiar.remove(indice).1,
-            None => fs::read_to_string(raiz.join(ruta)).with_context(|| format!("leer {ruta}"))?,
+            None => fs::read_to_string(raiz.join(ruta))
+                .with_context(|| format!("could not read {ruta}"))?,
         };
         let posicion = actual.find(marca).with_context(|| {
-            format!("falta la marca «{marca}» en {ruta}; vuelve a ponerla donde iba: ahí se añade «{texto}»")
+            format!("marker '{marca}' is missing in {ruta}; put it back where it was: '{texto}' goes there")
         })?;
         let inicio = actual[..posicion].rfind('\n').map_or(0, |salto| salto + 1);
         let nuevo = format!("{}{texto}\n{}", &actual[..inicio], &actual[inicio..]);
@@ -43,8 +44,8 @@ impl Plan {
     }
 
     pub fn resumen(&self) -> String {
-        let crear = self.crear.iter().map(|(ruta, _)| ("crear  ", ruta));
-        let cambiar = self.cambiar.iter().map(|(ruta, _)| ("cambiar", ruta));
+        let crear = self.crear.iter().map(|(ruta, _)| ("create", ruta));
+        let cambiar = self.cambiar.iter().map(|(ruta, _)| ("change", ruta));
         crear
             .chain(cambiar)
             .map(|(accion, ruta)| format!("  {accion}  {}\n", ruta.display()))
@@ -55,7 +56,7 @@ impl Plan {
         for (ruta, _) in &self.crear {
             ensure!(
                 !raiz.join(ruta).exists(),
-                "{} ya existe; no se ha cambiado nada",
+                "{} already exists; nothing was changed",
                 ruta.display()
             );
         }
@@ -82,14 +83,15 @@ impl Plan {
             let destino = raiz.join(ruta);
             if let Some(carpeta) = destino.parent() {
                 fs::create_dir_all(carpeta)
-                    .with_context(|| format!("crear {}", carpeta.display()))?;
+                    .with_context(|| format!("could not create {}", carpeta.display()))?;
             }
             creados.push(destino.clone());
-            fs::write(&destino, contenido).with_context(|| format!("crear {}", ruta.display()))?;
+            fs::write(&destino, contenido)
+                .with_context(|| format!("could not create {}", ruta.display()))?;
         }
         for (ruta, contenido) in &self.cambiar {
             fs::write(raiz.join(ruta), contenido)
-                .with_context(|| format!("cambiar {}", ruta.display()))?;
+                .with_context(|| format!("could not change {}", ruta.display()))?;
         }
         Ok(())
     }

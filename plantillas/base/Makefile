@@ -1,4 +1,4 @@
-.PHONY: setup up down dev cuenta fmt lint test check image
+.PHONY: setup up down dev account fmt lint test check image
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -10,12 +10,20 @@ down:
 	docker compose down
 
 dev: up
+	@. ./.env; echo "App:   http://127.0.0.1:$$PORT"
+# nodia:si api
+	@. ./.env; echo "API:   http://127.0.0.1:$$PORT/api/openapi.json"
+# nodia:fin
+# nodia:si cuentas
+	@. ./.env; echo "Mail:  http://127.0.0.1:$$MAIL_PORT"
+# nodia:fin
 	cargo run --bin api
 
 # nodia:si cuentas
-# make cuenta correo=ana@example.com
-cuenta: up
-	cargo run --quiet --bin api -- crear-cuenta "$(correo)"
+# make account email=ana@example.com
+account: up
+	@test -n "$(email)" || { echo "usage: make account email=ana@example.com"; exit 1; }
+	cargo run --quiet --bin api -- create-account "$(email)"
 # nodia:fin
 
 fmt:

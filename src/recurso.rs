@@ -1,4 +1,4 @@
-//! `nodia recurso`: añade un módulo completo a un proyecto existente.
+//! `nodia add`: añade un módulo completo a un proyecto existente.
 
 use std::{fs, path::Path};
 
@@ -103,11 +103,11 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
             .recursos
             .iter()
             .all(|recurso| recurso.modulo != modulo),
-        "el recurso «{modulo}» ya existe"
+        "resource '{modulo}' already exists"
     );
     ensure!(
         !opciones.campos.is_empty(),
-        "indica al menos un campo.\n\n{}",
+        "add at least one field.\n\n{}",
         campos::AYUDA
     );
 
@@ -116,7 +116,7 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
         let campo = campos::leer(definicion, &manifiesto.recursos)?;
         ensure!(
             campos.iter().all(|otro| otro.nombre != campo.nombre),
-            "el campo «{}» está repetido",
+            "field '{}' is repeated",
             campo.nombre
         );
         campos.push(campo);
@@ -127,7 +127,7 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
         for campo in &campos {
             ensure!(
                 campo.destino.as_ref().is_none_or(|destino| !destino.propio),
-                "«{}» apunta a un recurso con dueño: un recurso compartido expondría datos privados",
+                "'{}' points to a resource that is private to each account: sharing this one would expose it",
                 campo.nombre
             );
         }
@@ -243,7 +243,7 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
                 .is_err()
             {
                 avisos.push(format!(
-                    "{detalle} no tiene la marca «{{# nodia:relacionados #}}»: ahí no se listan {modulo}."
+                    "{detalle} has no '{{# nodia:relacionados #}}' marker, so {modulo} will not be listed there."
                 ));
             }
         }
@@ -275,13 +275,13 @@ pub fn crear(raiz: &Path, opciones: &Opciones) -> Result<()> {
     plan.aplicar(raiz)?;
     formatear(raiz);
     print!("{}", plan.resumen());
-    println!("\nRecurso «{modulo}» listo. La migración se aplica al arrancar con «make dev».");
+    println!("\nAdded '{modulo}'. `make dev` applies the migration on start.");
     for aviso in avisos {
-        println!("\nOjo: {aviso}");
+        println!("\nwarning: {aviso}");
     }
     if opciones.compartido && manifiesto.registro_abierto() {
         println!(
-            "\nOjo: el registro está abierto, así que cualquiera que cree una cuenta verá y editará estos datos."
+            "\nwarning: sign-up is open, so anyone who creates an account can see and edit this data."
         );
     }
     Ok(())
@@ -307,7 +307,9 @@ fn entorno() -> Result<Environment<'static>> {
 
 fn siguiente_migracion(raiz: &Path) -> Result<u64> {
     let mut mayor = 0;
-    for entrada in fs::read_dir(raiz.join("migrations")).context("falta la carpeta migrations")? {
+    for entrada in
+        fs::read_dir(raiz.join("migrations")).context("the migrations folder is missing")?
+    {
         let nombre = entrada?.file_name();
         let nombre = nombre.to_string_lossy();
         if let Some(numero) = nombre

@@ -155,7 +155,7 @@ pub(super) async fn reset_password(
         .ok_or_else(expired)
 }
 
-/// Para el comando `nueva-clave`: no pide la contraseña anterior.
+/// Para el comando `reset-password`: no pide la contraseña anterior.
 pub(super) async fn force_password(
     state: &AppState,
     email: &str,

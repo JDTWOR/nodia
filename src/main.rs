@@ -13,58 +13,70 @@ use clap::{Parser, Subcommand, ValueEnum};
 
 use manifiesto::{Cuentas, Manifiesto, Registro, Tipo};
 
-/// Crea proyectos web en Rust con Axum, SQLx y PostgreSQL.
+// Todo lo que muestra el CLI va en inglés; la interfaz de los proyectos generados, en español.
+
+/// Create Rust web projects with Axum, SQLx and PostgreSQL
 #[derive(Parser)]
-#[command(version, arg_required_else_help = true)]
+#[command(version, arg_required_else_help = true, after_help = EJEMPLO)]
 struct Cli {
     #[command(subcommand)]
     comando: Comando,
 }
 
+const EJEMPLO: &str = "\
+Example:
+  nodia new my-shop --type full --accounts users --signup open
+  cd my-shop
+  nodia add Producto nombre:text precio:money activo:bool
+  make dev";
+
 #[derive(Subcommand)]
 enum Comando {
-    /// Crea un proyecto
-    Nuevo {
-        /// En minúsculas y con guiones, p. ej. mi-tienda
-        nombre: String,
-        /// Si se omite, pregunta
-        #[arg(long, value_enum)]
+    /// Create a project
+    New {
+        /// Lowercase with hyphens, e.g. my-shop. Asks if omitted
+        #[arg(value_name = "NAME")]
+        nombre: Option<String>,
+        /// What to generate. Asks if omitted
+        #[arg(long = "type", value_name = "TYPE", value_enum)]
         tipo: Option<Tipo>,
-        /// Si se omite, pregunta
-        #[arg(long, value_enum)]
+        /// Whether people sign in. Asks if omitted
+        #[arg(long = "accounts", value_name = "ACCOUNTS", value_enum)]
         cuentas: Option<Cuentas>,
-        /// Quién puede crear cuentas. Si se omite, pregunta
-        #[arg(long, value_enum)]
+        /// Who can create accounts. Asks if omitted
+        #[arg(long = "signup", value_name = "SIGNUP", value_enum)]
         registro: Option<Registro>,
-        /// Carpeta donde crearlo
-        #[arg(long, default_value = ".")]
+        /// Parent folder for the project
+        #[arg(long = "path", value_name = "DIR", default_value = ".")]
         en: PathBuf,
-        /// Muestra lo que haría sin escribir nada
-        #[arg(long)]
+        /// Show what would be created without writing anything
+        #[arg(long = "dry-run")]
         simular: bool,
     },
-    /// Añade un recurso: tabla, SQL, pantallas, API y pruebas
+    /// Add a resource: table, SQL, pages, API and tests
     #[command(after_help = campos::AYUDA)]
-    Recurso {
-        /// En singular, p. ej. Producto
+    Add {
+        /// Singular, e.g. Producto
+        #[arg(value_name = "NAME")]
         nombre: String,
-        /// nombre:tipo, separados por espacios
+        /// name:type, separated by spaces
+        #[arg(value_name = "FIELDS", required = true)]
         campos: Vec<String>,
-        /// Plural, si el automático no acierta
-        #[arg(long)]
+        /// Plural form. The automatic one follows Spanish rules
+        #[arg(long, value_name = "NAME")]
         plural: Option<String>,
-        /// Lo ven y editan todas las cuentas, en vez de solo quien lo creó
-        #[arg(long)]
+        /// Every account can see and edit it, not only its creator
+        #[arg(long = "shared")]
         compartido: bool,
-        /// Muestra lo que haría sin escribir nada
-        #[arg(long)]
+        /// Show what would change without writing anything
+        #[arg(long = "dry-run")]
         simular: bool,
     },
 }
 
 fn main() -> Result<()> {
     match Cli::parse().comando {
-        Comando::Nuevo {
+        Comando::New {
             nombre,
             tipo,
             cuentas,
@@ -72,16 +84,23 @@ fn main() -> Result<()> {
             en,
             simular,
         } => {
-            let tipo = elegir(tipo, "Tipo de proyecto", Tipo::Web)?;
-            let cuentas = elegir(cuentas, "Cuentas", Cuentas::Usuarios)?;
+            // Antes de preguntar nada.
+            ensure!(
+                registro.is_none() || cuentas != Some(Cuentas::No),
+                SIN_CUENTAS
+            );
+            let nombre = match nombre {
+                Some(nombre) => nombre,
+                None => preguntar_nombre()?,
+            };
+            proyecto::validar(&en, &nombre)?;
+            let tipo = elegir(tipo, "Project type", Tipo::Web)?;
+            let cuentas = elegir(cuentas, "Accounts", Cuentas::Usuarios)?;
             let registro = if cuentas == Cuentas::No {
-                ensure!(
-                    registro.is_none(),
-                    "--registro solo sirve con --cuentas usuarios"
-                );
+                ensure!(registro.is_none(), SIN_CUENTAS);
                 Registro::default()
             } else {
-                elegir(registro, "Registro", Registro::Abierto)?
+                elegir(registro, "Sign-up", Registro::Abierto)?
             };
             let manifiesto = Manifiesto {
                 version: env!("CARGO_PKG_VERSION").into(),
@@ -92,14 +111,14 @@ fn main() -> Result<()> {
             };
             proyecto::crear(&en, &nombre, &manifiesto, simular)
         }
-        Comando::Recurso {
+        Comando::Add {
             nombre,
             campos,
             plural,
             compartido,
             simular,
         } => recurso::crear(
-            &PathBuf::from("."),
+            &manifiesto::raiz(&std::env::current_dir()?)?,
             &recurso::Opciones {
                 nombre: &nombre,
                 plural: plural.as_deref(),
@@ -109,6 +128,19 @@ fn main() -> Result<()> {
             },
         ),
     }
+}
+
+const SIN_CUENTAS: &str = "--signup only works with --accounts users";
+
+fn preguntar_nombre() -> Result<String> {
+    ensure!(
+        std::io::stdin().is_terminal(),
+        "missing project name, e.g. nodia new my-shop"
+    );
+    Ok(dialoguer::Input::new()
+        .with_prompt("Project name")
+        .validate_with(|nombre: &String| proyecto::validar_nombre(nombre))
+        .interact_text()?)
 }
 
 /// Pregunta solo en una terminal; en un script usa el valor por defecto.

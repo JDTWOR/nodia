@@ -1,6 +1,6 @@
 //! Un módulo por capacidad del negocio. Cada uno es dueño de sus rutas, SQL y tablas.
 //!
-//! `nodia recurso` añade líneas junto a los comentarios `nodia:`; no los borres.
+//! `nodia add` añade líneas junto a los comentarios `nodia:`; no los borres.
 
 use crate::platform::state::AppState;
 

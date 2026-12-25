@@ -30,7 +30,7 @@ use crate::platform::{
 use crate::modules::accounts::CurrentUser;
 [% endif %]
 [% for m in destinos %]
-use crate::modules::[[ m.modulo ]];
+use crate::modules::[[ m.module ]];
 [% endfor %]
 
 const PAGE_SIZE: usize = 20;
@@ -123,7 +123,7 @@ struct IndexPage {
     params: ListParams,
 [% endif %]
 [% for m in destinos %]
-    [[ m.modulo ]]: Vec<(Uuid, String)>,
+    [[ m.module ]]: Vec<(Uuid, String)>,
 [% endfor %]
 }
 
@@ -148,7 +148,7 @@ struct FormPage {
     form: [[ estructura ]]Form,
     errors: FieldErrors,
 [% for m in destinos %]
-    [[ m.modulo ]]: Vec<(Uuid, String)>,
+    [[ m.module ]]: Vec<(Uuid, String)>,
 [% endfor %]
 }
 
@@ -199,7 +199,7 @@ async fn index(
         params,
 [% endif %]
 [% for m in destinos %]
-        [[ m.modulo ]]: [[ m.modulo ]]::options(&state.db[% if m.propio %], user.id[% endif %]).await?,
+        [[ m.module ]]: [[ m.module ]]::options(&state.db[% if m.owned %], user.id[% endif %]).await?,
 [% endfor %]
     })
 }
@@ -327,7 +327,7 @@ async fn remove(
         form,
         errors,
 [% for m in destinos %]
-        [[ m.modulo ]]: [[ m.modulo ]]::options(&state.db[% if m.propio %], user.id[% endif %]).await?,
+        [[ m.module ]]: [[ m.module ]]::options(&state.db[% if m.owned %], user.id[% endif %]).await?,
 [% endfor %]
     })?;
     Ok(page.into_response())
@@ -355,7 +355,7 @@ async fn load(state: &AppState[[ parametro ]], params: &ListParams) -> Result<Pa
 ) -> [% if destinos %]Result<Vec<Row>, AppError>[% else %]Vec<Row>[% endif %] {
 [% for c in campos if c.destino %]
     let ids: Vec<Uuid> = items.iter().[% if c.opcional %]filter_map[% else %]map[% endif %](|item| item.[[ c.nombre ]]).collect();
-    let [[ c.nombre ]]_names = [[ c.destino.modulo ]]::names(&state.db[% if c.destino.propio %], user.id[% endif %], &ids).await?;
+    let [[ c.nombre ]]_names = [[ c.destino.module ]]::names(&state.db[% if c.destino.owned %], user.id[% endif %], &ids).await?;
 [% endfor %]
     [% if destinos %]let rows = [% endif %]items
         .into_iter()

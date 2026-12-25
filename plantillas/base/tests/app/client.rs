@@ -179,7 +179,7 @@ impl Client {
         // nodia:fin
     }
 
-    /// Como el comando `nueva-clave`.
+    /// Como el comando `reset-password`.
     pub async fn replace_password(&self, email: &str) -> String {
         accounts::replace_password(&self.state, email)
             .await

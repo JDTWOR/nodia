@@ -28,7 +28,7 @@ pub struct Config {
     // nodia:fin
     // nodia:si cuentas
     pub trust_proxy: bool,
-    /// Sin `SMTP_URL` no hay recuperación por correo; queda el comando `nueva-clave`.
+    /// Sin `SMTP_URL` no hay recuperación por correo; queda el comando `reset-password`.
     pub mail: Option<MailConfig>,
     // nodia:fin
 }

@@ -27,6 +27,8 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: El instalador baja la última versión publicada
+        run: NODIA_DIR=$(mktemp -d) sh install.sh
       - name: La plantilla base compila tal cual
         working-directory: plantillas/base
         run: cargo fmt --all -- --check && cargo clippy --locked --all-targets -- -D warnings
@@ -38,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        caso: [api-no, api-usuarios, web-no, web-usuarios, completo-no, completo-usuarios, api-cerrado, web-cerrado, completo-cerrado]
+        caso: [api-none, api-users, web-none, web-users, full-none, full-users, api-closed, web-closed, full-closed]
     env:
       DATABASE_URL: postgres://app:app@127.0.0.1:5432/nodia
       REDIS_URL: redis://127.0.0.1:6379
